@@ -81,6 +81,12 @@ if(BUILD_TESTING)
   bcal_expect_args(project_invalid "${CFG}/invalid.yaml" 1 "invalid.yaml:1: template_dir must be a list")
   bcal_generate(gen_fasting "${OLD}|${CFG}/bcal.yaml" 0 "wrote .*fasting.html" fasting.html
                 "<tr><td>2026-01-07</td><td>Wednesday</td><td>no_fish</td><td>Nativity</td></tr>.+<td>2026-02-23</td><td>Monday</td><td>no_meat</td><td>Fasting rules</td>")
+  bcal_generate(gen_fasting_md "${OLD}|${CFG}/bcal.yaml" 0 "" fasting.md
+                "# 2026.+## January.+\\| Date \\| Weekday \\| Fasting \\| Reason \\|.+\\| 2026-01-07 \\| Wednesday \\| no..fish \\| Nativity \\|.+\\| 2026-02-23 \\| Monday \\| no..meat \\| Fasting rules \\|")
+  bcal_generate(gen_fasting_ics "${OLD}|${CFG}/bcal.yaml" 0 "" fasting.ics
+                "DTSTART;VALUE=DATE:20260107.+SUMMARY:no_fish.+DESCRIPTION:Nativity.+DTSTART;VALUE=DATE:20260223.+SUMMARY:no_meat")
+  bcal_generate(gen_events_html "${OLD}|${CFG}/bcal.yaml" 0 "" events.html
+                "<h3>2026-01-19, Monday</h3>.+<h4>Theophany</h4>.+<p>The \\*baptism\\* of the Lord.</p>")
   bcal_generate(gen_events_md "${OLD}|${CFG}/bcal.yaml" 0 "" events.md
                 "## January.+### 2026-01-19, Monday.+#### Theophany.+The \\*baptism\\* of the Lord.")
   bcal_generate(gen_events_ics "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics
