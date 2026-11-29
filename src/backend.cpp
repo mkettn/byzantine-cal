@@ -52,22 +52,25 @@ nlohmann::json entries_json(const CalendarDay& day) {
   return entries;
 }
 
-// The days with a fasting rule: the `fasting` annotation of the last item on the day that has one.
+// Adds `fasting` and `label` to a day with a rule: the annotation of the last item on the day that has one.
+bool add_fasting(const CalendarDay& day, nlohmann::json& json) {
+  const EntryRef* winner = nullptr;
+  for (const auto& ref : day.entries)
+    if (ref.day->data.contains("fasting")) winner = &ref;
+  if (!winner) return false;
+  const auto& rule = winner->day->data["fasting"];
+  json["fasting"] = rule.is_string() ? rule.get<std::string>() : rule.dump();
+  json["label"] = winner->day->title.empty() ? winner->entry->name : winner->day->title;
+  return true;
+}
+
+// The days with a fasting rule.
 class FastingBackend : public Backend {
  public:
   std::string name() const override { return "fasting"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
-    return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
-      const EntryRef* winner = nullptr;
-      for (const auto& ref : day.entries)
-        if (ref.day->data.contains("fasting")) winner = &ref;
-      if (!winner) return false;
-      const auto& rule = winner->day->data["fasting"];
-      json["fasting"] = rule.is_string() ? rule.get<std::string>() : rule.dump();
-      json["label"] = winner->day->title.empty() ? winner->entry->name : winner->day->title;
-      return true;
-    });
+    return model_of(calendar, language, add_fasting);
   }
 };
 
@@ -85,8 +88,9 @@ class EventsBackend : public Backend {
   }
 };
 
-// Every day of the year: in `days`, in `months[].days` and in the weeks of a month (Monday first, 7 cells
-// each, null before the 1st and after the last day). A day has its entries and their merged data.
+// The `fasting` data (the days with a rule, the months with their `days`) and the month grids: all
+// months, with the weeks of Monday first and 7 cells each, null before the 1st and after the last day.
+// Every day has its entries and their merged data; a day with a rule also has `fasting` and `label`.
 class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
@@ -105,11 +109,14 @@ class CalendarBackend : public Backend {
       const unsigned month = cell["month"];
       if (months.empty() || months.back()["number"] != month) {
         if (!week.empty()) end_week();
-        months.push_back({{"number", month}, {"name", language.month(month)}, {"days", nlohmann::json::array()}, {"weeks", nlohmann::json::array()}});
+        months.push_back({{"number", month}, {"name", language.month(month)}, {"days", nlohmann::json::array()},
+                          {"weeks", nlohmann::json::array()}});
         week = nlohmann::json(cell["weekday"].get<unsigned>() - 1, nullptr);
       }
-      months.back()["days"].push_back(cell);
-      days.push_back(cell);
+      if (add_fasting(day, cell)) {
+        months.back()["days"].push_back(cell);
+        days.push_back(cell);
+      }
       week.push_back(std::move(cell));
       if (week.size() == 7) end_week();
     }
