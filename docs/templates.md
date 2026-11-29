@@ -67,12 +67,13 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 
 ## The calendar backend
 
-The data are `year`, `offset_days`, `pascha`, `ui` and `months`: all 12 months, each with `number`,
-`name` and `weeks`. `weeks` is the month as a grid: a list of weeks, Monday first, each a list of 7
-cells. A cell is a [day](#days) with the list `entries` of the [events backend](#the-events-backend),
-also if it is empty, and `data`: the annotations of all items on the day in one map, where the later
-item wins per key, a key as a whole (`cell.data.fasting`, and `existsIn(cell.data, "fasting")` for the days with a
-rule). A cell is `null` before the 1st and after the last day. A calendar page is a loop over the
+The data are `year`, `offset_days`, `pascha`, `ui`, `days` and `months`: every [day](#days) of the
+year, with the list `entries` of the [events backend](#the-events-backend), also if it is empty, and
+`data`: the annotations of all items on the day in one map, where the later item wins per key, a key
+as a whole (`day.data.fasting`, and `existsIn(day.data, "fasting")` for the days with a rule).
+`days` is the list of all days. `months` has all 12 months, each with `number`, `name`, its `days`
+and its `weeks`. `weeks` is the month as a grid: a list of weeks, Monday first, each a list of 7
+cells, a day or `null` before the 1st and after the last day. A calendar page is a loop over the
 weeks and one over their cells, where `%% if cell` tells the days from the padding.
 
 To show only some of the entries, use the `filter` of the output (see

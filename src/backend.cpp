@@ -85,14 +85,14 @@ class EventsBackend : public Backend {
   }
 };
 
-// Every day of the year in month grids: the weeks of a month, Monday first, 7 cells each; a cell is a
-// day with its entries and their merged data, or null before the 1st and after the last day of the month.
+// Every day of the year: in `days`, in `months[].days` and in the weeks of a month (Monday first, 7 cells
+// each, null before the 1st and after the last day). A day has its entries and their merged data.
 class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
-    nlohmann::json months = nlohmann::json::array(), week = nlohmann::json::array();
+    nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array(), week = nlohmann::json::array();
     auto end_week = [&] {
       while (week.size() < 7) week.push_back(nullptr);
       months.back()["weeks"].push_back(std::exchange(week, nlohmann::json::array()));
@@ -105,15 +105,18 @@ class CalendarBackend : public Backend {
       const unsigned month = cell["month"];
       if (months.empty() || months.back()["number"] != month) {
         if (!week.empty()) end_week();
-        months.push_back({{"number", month}, {"name", language.month(month)}, {"weeks", nlohmann::json::array()}});
+        months.push_back({{"number", month}, {"name", language.month(month)}, {"days", nlohmann::json::array()}, {"weeks", nlohmann::json::array()}});
         week = nlohmann::json(cell["weekday"].get<unsigned>() - 1, nullptr);
       }
+      months.back()["days"].push_back(cell);
+      days.push_back(cell);
       week.push_back(std::move(cell));
       if (week.size() == 7) end_week();
     }
     if (!week.empty()) end_week();
     return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
-            {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()}, {"months", std::move(months)}};
+            {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()},
+            {"days", std::move(days)}, {"months", std::move(months)}};
   }
 };
 
