@@ -216,10 +216,20 @@ std::vector<Entry> load_entries(const fs::path& dir, const std::optional<std::st
   }
   if (ec) throw ConfigFileError("cannot read directory " + dir.string());
   std::sort(files.begin(), files.end());
+  return load_entry_paths(files, language);
+}
+
+std::vector<Entry> load_entry_paths(const std::vector<fs::path>& paths, const std::optional<std::string>& language) {
   std::vector<Entry> entries;
-  for (const auto& file : files)
-    for (auto& entry : load_entry_file(file))  // also an entry of another language has to be valid
+  std::error_code ec;
+  for (const auto& path : paths) {
+    if (fs::is_directory(path, ec)) {
+      for (auto& entry : load_entries(path, language)) entries.push_back(std::move(entry));
+      continue;
+    }
+    for (auto& entry : load_entry_file(path))  // also an entry of another language has to be valid
       if (!language || entry.lang.empty() || entry.lang == *language) entries.push_back(std::move(entry));
+  }
   return entries;
 }
 

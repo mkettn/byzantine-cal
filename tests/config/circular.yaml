@@ -3,3 +3,6 @@ template_dir:
 lang_dir:
   - ../lang-circular
 language: en_US
+entries: [../project/entries]
+outputs:
+  - {backend: events, format: md}

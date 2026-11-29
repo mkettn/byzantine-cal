@@ -30,7 +30,7 @@ YearCalendar::YearCalendar(int year, int offset_days)
   const sys_days first{std::chrono::year{year} / January / 1};
   const sys_days last{std::chrono::year{year} / December / 31};
   for (sys_days d = first; d <= last; d += days{1})
-    days_.push_back({year_month_day{d}, std::nullopt, {}});
+    days_.push_back({year_month_day{d}, {}});
 }
 
 std::optional<sys_days> YearCalendar::resolve(const Day& d,
@@ -60,15 +60,6 @@ void YearCalendar::apply(sys_days from, sys_days to, const Weekdays& weekdays,
        d += days{1})
     if (weekdays.count(weekday_index(d)))
       set(days_[static_cast<std::size_t>((d - first).count())]);
-}
-
-void YearCalendar::add_day(const Day& day, std::string data) {
-  add_range(day, day, all_weekdays(), std::move(data));
-}
-
-void YearCalendar::add_range(const Day& start, const Day& end,
-                             const Weekdays& weekdays, std::string data) {
-  place(start, end, weekdays, [&](CalendarDay& day) { day.data = data; });
 }
 
 const Entry& YearCalendar::add_entry(Entry entry) {

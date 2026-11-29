@@ -1,0 +1,6 @@
+name: Fasting rules
+type: fasting
+days:
+  - "p-48..p-1": {apply_to: mon..fri, fasting: no_meat}
+  - "p-48..p-1": {apply_to: "sat,sun", fasting: no_dairy}
+  - "25.12": {title: Nativity, fasting: no_fish}

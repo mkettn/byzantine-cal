@@ -1,0 +1,19 @@
+# {{ year }}
+
+{{ escape_markdown(ui.pascha) }}: {{ pascha }}
+%% for month in months
+
+## {{ escape_markdown(month.name) }}
+%% for day in month.days
+
+### {{ day.date }}, {{ escape_markdown(day.weekday_name) }}
+%% for e in day.entries
+
+#### {{ escape_markdown(e.summary) }}
+%% if e.description != ""
+
+{{ e.description }}
+%% endif
+%% endfor
+%% endfor
+%% endfor

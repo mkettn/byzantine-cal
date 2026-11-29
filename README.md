@@ -1,7 +1,8 @@
 # byzantine-cal
 
-Orthodox fasting calendar tool. It reads a calendar file with dates and date ranges, checks it, and
-generates the calendar of a year from it as Markdown or iCalendar, with a template.
+Orthodox fasting calendar and church year tool. It reads entries (fasting rules, saints, events)
+with their dates, and generates the fasting calendar and an overview of the entries of a year, as HTML,
+Markdown or iCalendar, with templates.
 
 ## Build
 
@@ -43,48 +44,42 @@ The program needs a configuration file, see [Configuration](docs/configuration.m
 ## Run
 
 ```bash
-byzantine-cal [options] <yaml_file>
+byzantine-cal [options] <project_file>
 ```
 
-The program reads the configuration `bcal.yaml` in the current directory, or the file given with `-C`
-(copy the installed example, see [Configuration](docs/configuration.md#the-example-configuration)).
-Without `--year` the calendar file is only checked. With `--year` the calendar of that year is
-generated and rendered as Markdown (`--format=html`: HTML, `--format=ics`: iCalendar). The result goes to stdout, or to the file given by `--output`.
+The project file names the entries and the outputs to generate, and where the templates and the
+language files are, see [Configuration](docs/configuration.md). Without `--year` the project file
+and its entries are only checked. With `--year` the outputs of the project are generated for that year,
+into the current directory or the one given by `--output-dir`.
 
 ```bash
-byzantine-cal calendar.yml                                  # check the file
-byzantine-cal --year=2026 calendar.yml > calendar.md
-byzantine-cal --year=2026 --old calendar.yml                # old calendar: 25.12. -> 7 January
-byzantine-cal --year=2026 --output=2026.md calendar.yml
-byzantine-cal --year=2026 -C my-config.yaml calendar.yml    # another configuration
-byzantine-cal --year=2026 --format=html calendar.yml > 2026.html
-byzantine-cal --year=2026 --format=ics calendar.yml > 2026.ics  # iCalendar for a calendar app
-byzantine-cal --year=2026 --lang=de_DE calendar.yml         # German month and weekday names
+byzantine-cal project.yaml                                   # check the project
+byzantine-cal --year=2026 project.yaml
+byzantine-cal --year=2026 --old project.yaml                 # old calendar: 25.12. -> 7 January
+byzantine-cal --year=2026 --output-dir=out project.yaml
+byzantine-cal --year=2026 --lang=de_DE project.yaml          # German names and entries
 ```
 
 | Option | |
 |---|---|
 | `-h`, `--help`, `--version` | Show the help, or the version. |
 | `-v`, `-q` | Show debug output, or only errors (not both). |
-| `-y`, `--year=<year>` | Generate the calendar of this year. |
-| `--old` | The calendar is in the old (Julian) calendar: shift the fixed dates by 13 days. Needs `--year`. |
-| `-o`, `--output=<file>` | Write the result to this file instead of stdout. Needs `--year`. |
-| `-f`, `--format=<format>` | `markdown` (default), `html` or `ics`. Needs `--year`. |
-| `-C <file>` | The configuration file. Needs `--year`. |
-| `-l`, `--lang=<language>` | The language, overriding the configuration. Needs `--year`. |
+| `-y`, `--year=<year>` | Generate the outputs of this year. |
+| `--old` | The dates are in the old (Julian) calendar: shift the fixed dates by 13 days. Needs `--year`. |
+| `-o`, `--output-dir=<dir>` | The directory of the generated files, by default the current one. Needs `--year`. |
+| `-l`, `--lang=<language>` | The language, overriding the project file. Needs `--year`. |
 
-Without installing, run it from the build directory with a configuration that points at the sources,
+Without installing, run it from the build directory with a project file that points at the sources,
 see [Running without installing](docs/configuration.md#running-without-installing).
 
-Exit status: `0` success, `1` the calendar file or the configuration is invalid or a template fails
-(errors are logged to stderr, with line numbers), `2` a file cannot be read (also a directory) or
-written (the output file, or stdout) or no configuration file, template or language file is found,
-`3` wrong command line.
+Exit status: `0` success, `1` the project or an entry is invalid or a template fails (errors are
+logged to stderr, with line numbers), `2` a file cannot be read (also a directory) or written, or no
+template or language file is found, `3` wrong command line.
 
 ## Documentation
 
-- [Dates and date ranges](docs/dates.md): the syntax, the calendar file and how a year is generated
-- [Configuration](docs/configuration.md): the configuration file and where it is looked for
-- [Templates](docs/templates.md): the templates and the data they get
+- [Dates and date ranges](docs/dates.md): the syntax, and how a year is generated
+- [Configuration](docs/configuration.md): the project file
+- [Templates](docs/templates.md): the backends, the templates and the data they get
 - [Languages](docs/language.md): language files and fallbacks
 - [Entries](docs/entries.md): the files that describe saints, events and their days

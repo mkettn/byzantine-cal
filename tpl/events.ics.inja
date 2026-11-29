@@ -3,13 +3,16 @@ VERSION:2.0
 PRODID:-//byzantine-cal//{{ year }}//EN
 CALSCALE:GREGORIAN
 %% for day in days
-%% if day.has_rule
+%% for e in day.entries
 BEGIN:VEVENT
-UID:{{ day.date }}@byzantine-cal
+UID:{{ day.date_basic }}-{{ loop.index1 }}@byzantine-cal
 DTSTAMP:{{ day.date_basic }}T000000Z
 DTSTART;VALUE=DATE:{{ day.date_basic }}
-SUMMARY:{{ escape_ics(day.data) }}
-END:VEVENT
+SUMMARY:{{ escape_ics(e.summary) }}
+%% if e.description != ""
+DESCRIPTION:{{ escape_ics(e.description) }}
 %% endif
+END:VEVENT
+%% endfor
 %% endfor
 END:VCALENDAR
