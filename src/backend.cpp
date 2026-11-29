@@ -69,7 +69,6 @@ class FastingBackend : public Backend {
   std::string name() const override { return "fasting"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
-    // Each month also has its `weeks`.
     auto model = model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
       const EntryRef* winner = nullptr;
       for (const auto& ref : day.entries)

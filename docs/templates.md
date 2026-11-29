@@ -57,7 +57,8 @@ days with a rule (`cell.fasting` is an error on a day without one). Only the mon
 
 ## The events backend
 
-The data are the same (but `months` have no `weeks`), but the days are the ones with entries, and a day has the list `entries`.
+The data are the same, except that `months` have no `weeks`. The days are the ones with entries,
+and a day has the list `entries`.
 Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
 [Configuration](configuration.md#the-project-file)). An entry has:
 
