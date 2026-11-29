@@ -64,16 +64,6 @@ bool add_fasting(const CalendarDay& day, nlohmann::json& json) {
   return true;
 }
 
-// The days with a fasting rule.
-class FastingBackend : public Backend {
- public:
-  std::string name() const override { return "fasting"; }
-
-  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
-    return model_of(calendar, language, add_fasting);
-  }
-};
-
 // The days with entries. The summary of an entry is its name, and the title of the day after it if
 // there is one.
 class EventsBackend : public Backend {
@@ -130,13 +120,11 @@ class CalendarBackend : public Backend {
 }  // namespace
 
 const Backend& find_backend(const std::string& name) {
-  static const FastingBackend fasting;
   static const EventsBackend events;
   static const CalendarBackend calendar;
-  for (const Backend* backend : {static_cast<const Backend*>(&fasting), static_cast<const Backend*>(&events),
-                                 static_cast<const Backend*>(&calendar)})
+  for (const Backend* backend : {static_cast<const Backend*>(&events), static_cast<const Backend*>(&calendar)})
     if (backend->name() == name) return *backend;
-  throw ConfigError("unknown backend \"" + name + "\" (use fasting, events or calendar)");
+  throw ConfigError("unknown backend \"" + name + "\" (use events or calendar)");
 }
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,

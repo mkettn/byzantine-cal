@@ -8,6 +8,13 @@
 <h1>{{ year }}</h1>
 <p>{{ escape_html(ui.pascha) }}: {{ pascha }}</p>
 %% for month in months
+%% set has_rule = false
+%% for day in month.days
+%% if existsIn(day, "fasting")
+%% set has_rule = true
+%% endif
+%% endfor
+%% if has_rule
 <h2>{{ escape_html(month.name) }}</h2>
 <table>
 <thead>
@@ -15,10 +22,13 @@
 </thead>
 <tbody>
 %% for day in month.days
+%% if existsIn(day, "fasting")
 <tr><td>{{ day.date }}</td><td>{{ escape_html(day.weekday_name) }}</td><td>{{ escape_html(day.fasting) }}</td><td>{{ escape_html(day.label) }}</td></tr>
+%% endif
 %% endfor
 </tbody>
 </table>
+%% endif
 %% endfor
 </body>
 </html>

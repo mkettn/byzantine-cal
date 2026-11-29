@@ -13,8 +13,7 @@ makes the text of any format of it. Without a `file` the output is written to th
 
 | Backend | Data | Shipped templates |
 |---|---|---|
-| `fasting` | The days with a fasting rule. | `fasting.html.inja` and `fasting.md.inja`: a table for each month. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
-| `calendar` | The days with entries, and every day of the year in month grids. | None of its own: the fasting templates work with it under conditions, and a template can make the pages itself, see [The calendar backend](#the-calendar-backend). |
+| `calendar` | The days with entries, and every day of the year in month grids. | `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 
 The descriptions of the entries are Markdown, and only the events templates show them.
@@ -35,23 +34,11 @@ outputs:
   - {backend: events, template: events.ics.inja, line_mode: crlf}
 ```
 
-## The fasting backend
-
-The `fasting` annotation of an item of an entry's `days` is the fasting rule of its days (see
-[Entries](entries.md#annotations)). A day with a rule gets:
-
-| Name | Content |
-|---|---|
-| `fasting` | The value of the annotation. If more items on a day have one, the last one wins. A value that is not text is given as JSON. |
-| `label` | The title of that item, or the name of its entry without a title. |
-
-The data of a template are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` (the texts of the
-[language](language.md): `ui.date` and so on), `days` (the days with a rule, in order) and `months`
-(the months that have a day with a rule, each with `number`, `name` and its `days`).
-
 ## The events backend
 
-The data are the same, but the days are the ones with entries, and a day has the list `entries`.
+The data are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` (the texts of the
+[language](language.md): `ui.date` and so on), `days` (the days with entries, in order) and `months`
+(the months that have such a day, each with `number`, `name` and its `days`). A day has the list `entries`.
 Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
 [Configuration](configuration.md#the-project-file)). An entry has:
 
@@ -67,10 +54,9 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 
 ## The calendar backend
 
-The data are `year`, `offset_days`, `pascha`, `ui`, `days` and `months`, as in the
-[events backend](#the-events-backend): `days` are the days with entries, and each of the 12 months has
-`number`, `name` and `days`, its days with entries. A month without any has an empty `days`. Every
-entry of the calendar counts, so use the `filter` of the output to select the entries (see
+The data are those of the [events backend](#the-events-backend), but `months` has all 12 months, each
+with `number`, `name`, `days` (its days with entries, empty without any) and `weeks`. Every entry of the
+calendar counts: use the `filter` of the output to select entries (see
 [Configuration](configuration.md#the-project-file)). It matches the fields of the header of an entry,
 not the annotations of its days.
 
@@ -80,20 +66,17 @@ A day has:
 |---|---|
 | `entries` | The list of the events backend, empty if nothing is on the day. |
 | `data` | The annotations of all items on the day in one map. A later item replaces the value of a key as a whole. Values keep their type: a list stays a list. |
-| `fasting`, `label` | As in the [fasting backend](#the-fasting-backend), only on a day with a rule. |
+| `fasting` | The `fasting` annotation of the last item on the day that has one (see [Entries](entries.md#annotations)), as text, or as JSON if it is not text. Only on a day with a rule. |
+| `label` | The title of that item, or the name of its entry without a title. Only on a day with a rule. |
 
 To test for a rule, use `existsIn(day, "fasting")`, or `existsIn(day.data, "fasting")` for any other
-annotation: `day.data.fasting` is an error on a day without one.
+annotation: `day.data.fasting` is an error on a day without one. The shipped fasting templates skip
+the days without a rule, and the months without days.
 
 Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
 cells. A cell is a day, with or without entries, or `null` before the 1st and after the last day. A
 calendar page is a loop over the weeks and one over their cells, where `%% if cell` tells the days from
 the padding. A cell with entries is the same day as in `days`.
-
-The shipped fasting templates work with this backend if all days of the selected entries have a rule,
-for example with a `filter` on a `type` that only fasting entries have. `fasting.ics.inja` then gives the
-same output as with the `fasting` backend. `fasting.md.inja` and `fasting.html.inja` also show a
-heading and an empty table for each month without days.
 
 ## Days
 
