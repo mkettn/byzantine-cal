@@ -104,7 +104,7 @@ if(BUILD_TESTING)
   bcal_generate(filter_none "${OLD}|${CFG}/filter-none.yaml" 0 "" events.md "Fasting rules: Nativity.+Theophany.+Nicholas of Myra")
   bcal_generate(filter_type "${OLD}|${CFG}/filter-type.yaml" 0 "" events.md "#### Theophany" "Nicholas|Fasting rules")
   bcal_generate(filter_field "${OLD}|${CFG}/filter-field.yaml" 0 "" events.md "#### Theophany" "Nicholas|Fasting rules|Nikolaus")
-  bcal_generate(filter_two_fields "${OLD}|${CFG}/filter-two.yaml" 0 "" events.md "Nicholas ..en" "Theophany|Nikolaus|Fasting rules")
+  bcal_generate(filter_two_fields "${OLD}|${CFG}/filter-two.yaml" 0 "" events.md "Nicholas ..en" "Theophany|Nikolaus|Fasting rules|Nicholas of Myra")   # an entry without lang is not in it
   bcal_generate(filter_fasting_backend "${OLD}|${CFG}/filter-fasting.yaml" 0 "" fasting.html "<h1>2026</h1>" "<td>2026-01-07</td>")   # no saint has a rule
   bcal_expect_args(filter_invalid "${OLD}|${CFG}/bad-filter.yaml" 1 "filter of an output must be a map of fields and values")
   bcal_generate(gen_not_old "--year=2026|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-06, Tuesday.+#### Theophany")

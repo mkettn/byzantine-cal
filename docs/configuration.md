@@ -34,8 +34,11 @@ outputs:               # what to generate
 
 The `filter` of an output is a map of fields of the header of an entry and the values they must
 have. An entry is in the output if every field of the filter is in its header, with one of the values
-(a value, or a list of values). A field that is a list matches if one of its items does. Without a
-filter every entry is in the output, so no entry type is special: rules for fasting can be in the
+(a value, or a list of values). The values are compared as text, exactly: `True` is not `true`,
+and `1.0` is not `1`. An entry that does not have the field is not in the output (also with `lang`,
+although an entry without `lang` is used for every language when the language of a run selects
+the entries), and neither is one whose field is empty or a map. A field that is a list matches if
+one of its items does. Without a filter every entry is in the output, so no entry type is special: rules for fasting can be in the
 entry of a saint, if you like.
 
 ```yaml
