@@ -14,7 +14,7 @@ makes the text of any format of it. Without a `file` the output is written to th
 | Backend | Data | Shipped templates |
 |---|---|---|
 | `fasting` | The days with a fasting rule. | `fasting.html.inja` and `fasting.md.inja`: a table for each month. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
-| `calendar` | The data of `fasting`, and every day of the year in month grids. | None: a template makes the pages itself, see [The calendar backend](#the-calendar-backend). |
+| `calendar` | The days with entries, and every day of the year in month grids. | None: a template makes the pages itself, see [The calendar backend](#the-calendar-backend). |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 
 The descriptions of the entries are Markdown, and only the events templates show them.
@@ -67,27 +67,26 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 
 ## The calendar backend
 
-The data are those of the [fasting backend](#the-fasting-backend): `year`, `offset_days`, `pascha`,
-`ui`, `days` (the days with a rule) and `months`, each month with `number`, `name` and its `days`
-(the ones with a rule), and a day with a rule has `fasting` and `label`. So the shipped fasting
-templates work with it, except that all 12 months are there, also those without a rule, which have
-no `days`.
+The data are `year`, `offset_days`, `pascha`, `ui`, `days` and `months`, as in the
+[events backend](#the-events-backend): `days` are the days with entries, and each of the 12 months has
+`number`, `name` and `days`, its days with entries. A month without any has an empty `days`. Every
+entry of the calendar counts, so use the `filter` of the output to select the entries.
+
+A day has the list `entries` of the events backend, `data`, the annotations of all items on the day in
+one map (the later item wins per key, a key as a whole), and `fasting` and `label` if it has a rule, as
+in the [fasting backend](#the-fasting-backend). The shipped fasting templates work with this
+backend if every day of the entries that are left has a rule, for example with `filter: {type: fasting}`.
 
 Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
-cells. A cell is a [day](#days), or `null` before the 1st and after the last day. A calendar page is
-a loop over the weeks and one over their cells, where `%% if cell` tells the days from the padding.
-A cell with a rule is the same day as in `days`.
+cells. A cell is a day, with or without entries, or `null` before the 1st and after the last day. A
+calendar page is a loop over the weeks and one over their cells, where `%% if cell` tells the days from
+the padding. A cell with entries is the same day as in `days`. In a template, `cell.data.fasting` is the
+rule of a day, `existsIn(cell.data, "fasting")` tells the days with one, and any other annotation is in
+`data` as well.
 
-Every day, with or without a rule, has two more values: `entries`, the list of the
-[events backend](#the-events-backend), which is empty if nothing is on the day, and `data`, the
-annotations of all items on the day in one map, where the later item wins per key, a key as a whole.
-So `cell.data.fasting` is the rule of a day, and `existsIn(cell.data, "fasting")` tells the days with
-one, and any other annotation is in `data` as well.
-
-To show only some of the entries, use the `filter` of the output (see
-[Configuration](configuration.md#the-project-file)). It matches the fields of the header of an
-entry, not the annotations of its days: with `filter: {type: fasting}` the calendar has the entries
-of the type `fasting`.
+The `filter` (see [Configuration](configuration.md#the-project-file)) matches the fields of the header
+of an entry, not the annotations of its days: with `filter: {type: fasting}` the calendar has the
+entries of the type `fasting`.
 
 ## Days
 

@@ -198,6 +198,11 @@ int main() {
     CHECK(cal["months"][4]["days"].empty() && cal["months"][4]["weeks"].size() == 5);   // May: a grid, but no rule
     CHECK(cal["days"][0]["date"] == "2026-01-07" && cal["days"][0]["fasting"] == "no_oil" && cal["days"][0]["label"] == "Later");
     CHECK(cal["months"][11]["weeks"].back()[3]["date"] == "2026-12-31");
+    bcal::YearCalendar other(2026, 0);                                 // an entry without a rule is on a day as well
+    other.add_entry(make_entry("Saint", "saint", {{D("06.12"), "", std::nullopt, bcal::all_weekdays(), {{"link", "https://x"}}}}));
+    const auto saints = bcal::find_backend("calendar").model(other, lang());
+    CHECK(saints["days"].size() == 1 && saints["days"][0]["date"] == "2026-12-06" && saints["days"][0]["data"]["link"] == "https://x");
+    CHECK(!saints["days"][0].contains("fasting") && saints["months"][11]["days"].size() == 1 && saints["months"][0]["days"].empty());
     CHECK(feb["weeks"][4][0] == feb["days"][0] && !feb["weeks"][0][6].contains("fasting"));   // a cell is the day of `days`
     CHECK(feb["name"] == "February" && feb["weeks"].size() == 5 && feb["weeks"][0][5].is_null() && feb["weeks"][0][6]["day"] == 1);
     CHECK(feb["weeks"][0][6]["entries"].empty() && feb["weeks"][4][0]["date"] == "2026-02-23" && feb["weeks"][4][0]["weekday"] == 1);

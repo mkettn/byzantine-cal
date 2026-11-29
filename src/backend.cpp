@@ -88,9 +88,9 @@ class EventsBackend : public Backend {
   }
 };
 
-// The `fasting` data (the days with a rule, the months with their `days`) and the month grids: all
-// months, with the weeks of Monday first and 7 cells each, null before the 1st and after the last day.
-// Every day has its entries and their merged data; a day with a rule also has `fasting` and `label`.
+// The days with entries in `days` and `months[].days`, and the month grids: all months, with the weeks
+// of Monday first and 7 cells each, null before the 1st and after the last day. A day has its entries
+// and their merged data, and `fasting` and `label` if it has a rule.
 class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
@@ -113,7 +113,8 @@ class CalendarBackend : public Backend {
                           {"weeks", nlohmann::json::array()}});
         week = nlohmann::json(cell["weekday"].get<unsigned>() - 1, nullptr);
       }
-      if (add_fasting(day, cell)) {
+      add_fasting(day, cell);
+      if (!day.entries.empty()) {
         months.back()["days"].push_back(cell);
         days.push_back(cell);
       }
