@@ -190,6 +190,11 @@ int main() {
     CHECK(j["months"][1]["days"][0]["fasting"] == "no_meat" && j["months"][1]["days"][0]["label"] == "Rules");
     CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 4);   // 7 weeks of Lent, 7 Jan and 13 April; Jan to Apr
     CHECK(j["months"][3]["days"].back()["fasting"] == "[\"a\",\"b\"]");   // not text: as JSON
+    const auto& weeks = j["months"][1]["weeks"];                       // February 2026: Sunday to Saturday
+    CHECK(weeks.size() == 5 && weeks[0][0].is_null() && weeks[0][5].is_null() && weeks[0][6]["day"] == 1);
+    CHECK(!weeks[0][6].contains("fasting") && weeks[1][0]["date"] == "2026-02-02" && weeks[1][0]["weekday"] == 1);
+    CHECK(weeks[4][0]["date"] == "2026-02-23" && weeks[4][0]["fasting"] == "no_meat" && weeks[4][5]["day"] == 28 && weeks[4][6].is_null());
+    CHECK(j["months"][0]["weeks"].size() == 5 && j["months"][0]["weeks"][4][5]["day"] == 31);   // January 2026: Thursday to Saturday
     const auto html = text_of("fasting", "fasting.html.inja", c);
     CHECK(html.find("<!DOCTYPE html>\n<html>\n") == 0 && html.find("<h1>2026</h1>\n<p>Pascha: 2026-04-12</p>\n<h2>January</h2>\n") != std::string::npos);
     CHECK(html.find("<tr><td>2026-01-07</td><td>Wednesday</td><td>no_oil</td><td>Later</td></tr>\n") != std::string::npos);
