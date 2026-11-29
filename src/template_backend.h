@@ -24,7 +24,7 @@ std::string escape_html(const std::string& text);
 std::string escape_ics(const std::string& text);
 
 // Folds the lines that are longer than `octets`: the rest goes on the next line, after a space
-// (as RFC 5545 does for iCalendar). A line break stays a line break; the result has LF line ends.
+// (as RFC 5545 does for iCalendar). The line ends stay as they are (LF, CRLF or CR).
 std::string fold_lines(const std::string& text, size_t octets);
 
 // The line ends of a text: preserve leaves it as it is, cr, crlf and lf make all line ends that.

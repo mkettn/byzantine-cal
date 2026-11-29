@@ -57,27 +57,28 @@ std::string escape_ics(const std::string& text) {
 }
 
 std::string fold_lines(const std::string& text, size_t octets) {
-  std::string out;
+  std::string out, eol = "\n";  // the end of the line, used when it is folded; of the last one if it has none
   size_t pos = 0;
   while (pos < text.size()) {
-    size_t end = text.find('\n', pos);
-    if (end == std::string::npos) end = text.size();
-    size_t start = pos;
-    size_t limit = octets;
-    const size_t next = end + 1;
-    if (end > start && text[end - 1] == '\r') --end;  // CRLF
-    while (end - start > limit) {
+    const size_t end = text.find_first_of("\r\n", pos);
+    const size_t stop = end == std::string::npos ? text.size() : end;
+    if (end != std::string::npos) eol = text.compare(end, 2, "\r\n") == 0 ? "\r\n" : std::string(1, text[end]);
+    size_t start = pos, limit = octets;
+    while (stop - start > limit) {
       size_t cut = start + limit;
       size_t back = cut;  // do not cut inside a UTF-8 character
-      while (back > start + 1 && (static_cast<unsigned char>(text[back]) & 0xC0) == 0x80) --back;
-      if (back > start + 1) cut = back;  // invalid UTF-8: cut anyway
-      out.append(text, start, cut - start).append("\n ");
+      while (back > start && (static_cast<unsigned char>(text[back]) & 0xC0) == 0x80) --back;
+      if (back > start) cut = back;  // invalid UTF-8: cut anyway
+      out.append(text, start, cut - start).append(eol).append(" ");
       start = cut;
       limit = octets - 1;  // the leading space counts
     }
-    out.append(text, start, end - start);
-    if (next <= text.size()) out += '\n';
-    pos = next;
+    out.append(text, start, stop - start);
+    pos = stop;
+    if (end != std::string::npos) {
+      out += eol;
+      pos = end + eol.size();
+    }
   }
   return out;
 }

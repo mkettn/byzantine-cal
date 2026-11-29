@@ -147,7 +147,10 @@ int main() {
     CHECK(bcal::fold_lines(std::string(76, 'x'), 75) == std::string(75, 'x') + "\n x");
     CHECK(bcal::fold_lines(std::string(75 + 74 + 74, 'x') + "\n", 75) ==
           std::string(75, 'x') + "\n " + std::string(74, 'x') + "\n " + std::string(74, 'x') + "\n");
-    CHECK(bcal::fold_lines("a\r\nb\r\n", 75) == "a\nb\n" && bcal::fold_lines(std::string(8, 'x'), 5) == "xxxxx\n xxx");
+    CHECK(bcal::fold_lines("a\r\nb\r\n", 75) == "a\r\nb\r\n" && bcal::fold_lines(std::string(8, 'x'), 5) == "xxxxx\n xxx");
+    CHECK(bcal::fold_lines("xxxxxxxx\r\nyy\r\n", 5) == "xxxxx\r\n xxx\r\nyy\r\n");                    // the line ends stay
+    CHECK(bcal::fold_lines("abcdefghij\rklm\r", 4) == "abcd\r efg\r hij\rklm\r" && bcal::fold_lines("ab\r\r\n", 75) == "ab\r\r\n");
+    CHECK(bcal::fold_lines("abc\xE2\x82\xAC" "d", 5) == "abc\n \xE2\x82\xAC" "d");               // not inside the euro sign
     CHECK(bcal::fold_lines(std::string(100, '\x80') + "\n", 75).size() > 100);   // invalid UTF-8 ends
     // 74 octets, then a 2-octet character that would end at octet 76: it moves to the next line
     CHECK(bcal::fold_lines(std::string(74, 'x') + "\xC3\xA4\n", 75) == std::string(74, 'x') + "\n \xC3\xA4\n");
@@ -156,6 +159,7 @@ int main() {
     CHECK(bcal::apply_line_mode(mixed, "preserve") == mixed);
     CHECK(bcal::apply_line_mode(mixed, "lf") == "a\nb\nc\nd\n\n" && bcal::apply_line_mode(mixed, "crlf") == "a\r\nb\r\nc\r\nd\r\n\r\n");
     CHECK(bcal::apply_line_mode(mixed, "cr") == "a\rb\rc\rd\r\r" && bcal::apply_line_mode("no end", "crlf") == "no end" && bcal::apply_line_mode("", "cr").empty());
+    CHECK(bcal::apply_line_mode("a\r\r\nb", "lf") == "a\n\nb");   // \r and \r\n are two line ends
     CHECK(throws<std::invalid_argument>([&] { bcal::apply_line_mode("a", "dos"); }));
   }
 

@@ -87,11 +87,19 @@ if(BUILD_TESTING)
                 "DTSTART;VALUE=DATE:20260119.+SUMMARY:Theophany.+DESCRIPTION:The \\*baptism")
   # The line ends of an output: the template's (preserve), or cr, crlf, lf; and folding of long lines.
   string(ASCII 13 CR)
-  bcal_generate(line_mode_crlf "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics "BEGIN:VCALENDAR${CR}\nVERSION:2.0${CR}\nPRODID")
-  bcal_generate(line_mode_lf "${OLD}|${CFG}/ics-lf.yaml" 0 "" events.ics "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID" "${CR}")
-  bcal_generate(line_mode_cr "${OLD}|${CFG}/ics-cr.yaml" 0 "" events.ics "BEGIN:VCALENDAR${CR}VERSION:2.0${CR}PRODID" "\n")
-  bcal_generate(line_mode_preserve "${OLD}|${CFG}/preserve.yaml" 0 "" events.txt "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID" "${CR}")
+  # The bytes are checked as hex digits: 0d is CR and 0a is LF, and a pair is a byte.
+  function(bcal_bytes name config file present absent)
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal> "-DARGS=${OLD}|${CFG}/${config}|-o|${OUT}/${name}"
+                     -DCODE=0 "-DOUT_FILE=${OUT}/${name}/${file}" "-DOUT_REGEX=" "-DOUT_HEX=${present}" "-DOUT_HEX_ABSENT=${absent}" -P ${RUNNER})
+  endfunction()
+  bcal_bytes(line_mode_crlf bcal.yaml events-2026.en_US.ics "^(..)*0d0a" "^(..)*([^0].|.[^d])0a")   # no LF without a CR before it
+  bcal_bytes(line_mode_lf ics-lf.yaml events.ics "^(..)*0a" "^(..)*0d")
+  bcal_bytes(line_mode_cr ics-cr.yaml events.ics "^(..)*0d" "^(..)*0a")
+  bcal_bytes(line_mode_preserve preserve.yaml events.txt "^(..)*0a" "^(..)*0d")   # the template has LF
   bcal_generate(line_fold "${OLD}|${CFG}/ics-fold.yaml" 0 "" events.ics "DTSTAMP:20260119T000${CR}\n 000Z${CR}\n")
+  # folding keeps the line ends of the template
+  bcal_bytes(line_fold_preserve fold-preserve.yaml events.txt "^(..)*0a20" "^(..)*0d")
   bcal_generate(gen_not_old "--year=2026|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-06, Tuesday.+#### Theophany")
   # Languages: the project says en_US, --lang=<name> uses the file <name>.yaml in a lang_dir.
   bcal_generate(lang_english "${OLD}|${CFG}/bcal.yaml" 0 "" events.md "Pascha: 2026-04-12.+## January.+Monday.+Nicholas ..en" "Nikolaus")
