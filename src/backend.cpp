@@ -1,6 +1,5 @@
 #include "backend.h"
 
-#include <chrono>
 #include <cstdio>
 #include <utility>
 
@@ -42,25 +41,15 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
           {"days", std::move(days)}, {"months", std::move(months)}};
 }
 
-// The weeks of a month, Monday first: every day (the one of `rule_days` if it has a rule), null
-// before the 1st and after the last day.
-nlohmann::json weeks_of(int y, unsigned m, const nlohmann::json& rule_days, const Language& language) {
-  using namespace std::chrono;
-  const unsigned length = static_cast<unsigned>(year_month_day_last{year{y}, month_day_last{month{m}}}.day());
-  const unsigned lead = weekday{sys_days{year{y} / month{m} / 1}}.iso_encoding() - 1;
-  nlohmann::json weeks = nlohmann::json::array();
-  nlohmann::json week(lead, nullptr);
-  auto rule = rule_days.begin();
-  for (unsigned d = 1; d <= length; ++d) {
-    if (rule != rule_days.end() && (*rule)["day"] == d) week.push_back(*rule++);
-    else week.push_back(day_json(year{y} / month{m} / day{d}, language));
-    if (week.size() == 7) weeks.push_back(std::exchange(week, nlohmann::json::array()));
+nlohmann::json entries_json(const CalendarDay& day) {
+  nlohmann::json entries = nlohmann::json::array();
+  for (const auto& ref : day.entries) {
+    const auto& title = ref.day->title;
+    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title},
+                       {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
+                       {"description", ref.entry->description}, {"data", ref.day->data}});
   }
-  if (!week.empty()) {
-    while (week.size() < 7) week.push_back(nullptr);
-    weeks.push_back(std::move(week));
-  }
-  return weeks;
+  return entries;
 }
 
 // The days with a fasting rule: the `fasting` annotation of the last item on the day that has one.
@@ -69,7 +58,7 @@ class FastingBackend : public Backend {
   std::string name() const override { return "fasting"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
-    auto model = model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
+    return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
       const EntryRef* winner = nullptr;
       for (const auto& ref : day.entries)
         if (ref.day->data.contains("fasting")) winner = &ref;
@@ -79,9 +68,6 @@ class FastingBackend : public Backend {
       json["label"] = winner->day->title.empty() ? winner->entry->name : winner->day->title;
       return true;
     });
-    for (auto& month : model["months"])
-      month["weeks"] = weeks_of(calendar.year(), month["number"], month["days"], language);
-    return model;
   }
 };
 
@@ -93,15 +79,39 @@ class EventsBackend : public Backend {
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
     return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
-      json["entries"] = nlohmann::json::array();
-      for (const auto& ref : day.entries) {
-        const auto& title = ref.day->title;
-        json["entries"].push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title},
-                                   {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
-                                   {"description", ref.entry->description}, {"data", ref.day->data}});
-      }
+      json["entries"] = entries_json(day);
       return !json["entries"].empty();
     });
+  }
+};
+
+// Every day of the year in month grids: the weeks of a month, Monday first, 7 cells each; a cell is a
+// day with its entries, or null before the 1st and after the last day of the month.
+class CalendarBackend : public Backend {
+ public:
+  std::string name() const override { return "calendar"; }
+
+  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+    nlohmann::json months = nlohmann::json::array(), week = nlohmann::json::array();
+    auto end_week = [&] {
+      while (week.size() < 7) week.push_back(nullptr);
+      months.back()["weeks"].push_back(std::exchange(week, nlohmann::json::array()));
+    };
+    for (const auto& day : calendar) {
+      auto cell = day_json(day.date, language);
+      cell["entries"] = entries_json(day);
+      const unsigned month = cell["month"];
+      if (months.empty() || months.back()["number"] != month) {
+        if (!week.empty()) end_week();
+        months.push_back({{"number", month}, {"name", language.month(month)}, {"weeks", nlohmann::json::array()}});
+        week = nlohmann::json(static_cast<unsigned>(day.weekday().iso_encoding()) - 1, nullptr);
+      }
+      week.push_back(std::move(cell));
+      if (week.size() == 7) end_week();
+    }
+    if (!week.empty()) end_week();
+    return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
+            {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()}, {"months", std::move(months)}};
   }
 };
 
@@ -110,9 +120,11 @@ class EventsBackend : public Backend {
 const Backend& find_backend(const std::string& name) {
   static const FastingBackend fasting;
   static const EventsBackend events;
-  for (const Backend* backend : {static_cast<const Backend*>(&fasting), static_cast<const Backend*>(&events)})
+  static const CalendarBackend calendar;
+  for (const Backend* backend : {static_cast<const Backend*>(&fasting), static_cast<const Backend*>(&events),
+                                 static_cast<const Backend*>(&calendar)})
     if (backend->name() == name) return *backend;
-  throw ConfigError("unknown backend \"" + name + "\" (use fasting or events)");
+  throw ConfigError("unknown backend \"" + name + "\" (use fasting, events or calendar)");
 }
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
