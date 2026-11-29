@@ -179,7 +179,7 @@ int main() {
                                                 {D("25.12"), "Nativity <b>&", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_fish"}}}}));
     c.add_entry(make_entry("Later", "", {{D("25.12"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_oil"}}},
                                          {D("p+1"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", {"a", "b"}}}}}));
-    const auto j = bcal::find_backend("calendar").model(c, lang());   // c has rules in 2026
+    const auto j = bcal::find_backend("calendar").model(c, lang());
     CHECK(j["year"] == 2026 && j["offset_days"] == 13 && j["pascha"] == "2026-04-12" && j["ui"]["fasting"] == "Fasting");
     CHECK(j["months"][0]["name"] == "January" && j["months"][0]["number"] == 1 && j["months"][0]["days"].size() == 1);
     const auto& nativity = j["months"][0]["days"][0];                  // 25.12.2025 + 13
@@ -191,7 +191,6 @@ int main() {
     CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 12);   // 7 weeks of Lent, 7 Jan and 13 April; all months
     CHECK(j["months"][3]["days"].back()["fasting"] == "[\"a\",\"b\"]");   // not text: as JSON
     const auto& cal = j;
-    CHECK(cal["months"].size() == 12);
     const auto& feb = cal["months"][1];                                // February 2026 starts on a Sunday
     CHECK(feb["days"].size() == 5 && feb["days"][0]["date"] == "2026-02-23" && feb["days"][0]["fasting"] == "no_meat" && feb["days"][0]["label"] == "Rules");
     CHECK(cal["months"][4]["days"].empty() && cal["months"][4]["weeks"].size() == 5);   // May: a grid, but no rule
@@ -203,6 +202,13 @@ int main() {
     CHECK(saints["days"].size() == 1 && saints["days"][0]["date"] == "2026-12-06" && saints["days"][0]["data"]["link"] == "https://x");
     CHECK(!saints["days"][0].contains("fasting") && saints["months"][11]["days"].size() == 1 && saints["months"][0]["days"].empty());
     CHECK(text_of("calendar", "fasting.md.inja", other).find("## ") == std::string::npos);   // no rule: no month, no row
+    bcal::YearCalendar mixed(2026, 0);                                 // a rule day and a day without one in a month
+    mixed.add_entry(make_entry("R", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "x"}}}}));
+    mixed.add_entry(make_entry("S", "saint", {{D("02.01"), ""}}));
+    for (const char* t : {"fasting.html.inja", "fasting.md.inja", "fasting.ics.inja"}) {
+      const auto out = text_of("calendar", t, mixed);
+      CHECK((out.find("2026-01-01") != std::string::npos || out.find("20260101") != std::string::npos) && out.find("2026-01-02") == std::string::npos && out.find("20260102") == std::string::npos);
+    }
     CHECK(feb["weeks"][4][0] == feb["days"][0] && !feb["weeks"][0][6].contains("fasting"));   // a cell is the day of `days`
     CHECK(feb["name"] == "February" && feb["weeks"].size() == 5 && feb["weeks"][0][5].is_null() && feb["weeks"][0][6]["day"] == 1);
     CHECK(feb["weeks"][0][6]["entries"].empty() && feb["weeks"][4][0]["date"] == "2026-02-23" && feb["weeks"][4][0]["weekday"] == 1);
@@ -270,7 +276,7 @@ int main() {
     longer.add_entry(make_entry("L", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", long_rule}}}}));
     CHECK(text_of("calendar", "fasting.ics.inja", longer).find("SUMMARY:" + std::string(67, 'r') + "\n " + std::string(33, 'r') + "\n") != std::string::npos);   // folded at 75
     // a backend serves any template, and the names are checked
-    CHECK(throws<bcal::TemplateError>([&] { bcal::generate(bcal::find_backend("events"), "{{ weeks }}", c, lang()); }));   // data the backend does not have
+    CHECK(throws<bcal::TemplateError>([&] { bcal::generate(bcal::find_backend("events"), "{{ months.0.weeks }}", c, lang()); }));   // data the backend does not have
     CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));
     // output paths are inside the output directory
     const auto path_of = [](const char* file) { return bcal::output_path(std::string(file), "events.md.inja", 2026, "de_DE"); };

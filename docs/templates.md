@@ -71,7 +71,8 @@ A day has:
 
 To test for a rule, use `existsIn(day, "fasting")`, or `existsIn(day.data, "fasting")` for any other
 annotation: `day.data.fasting` is an error on a day without one. The shipped fasting templates skip
-the days without a rule, and the months without days.
+the days without a rule, and the months that have none. A `filter` that leaves no entry with a rule
+gives an empty fasting calendar.
 
 Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
 cells. A cell is a day, with or without entries, or `null` before the 1st and after the last day. A
