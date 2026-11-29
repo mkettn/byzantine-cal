@@ -192,7 +192,7 @@ int main() {
     CHECK(j["months"][3]["days"].back()["fasting"] == "[\"a\",\"b\"]");   // not text: as JSON
     const auto cal = bcal::find_backend("calendar").model(c, lang());   // c has rules in 2026
     CHECK(cal["year"] == 2026 && cal["pascha"] == "2026-04-12" && cal["months"].size() == 12);
-    const auto& feb = cal["months"][1];                                // Sunday to Saturday, 28 days
+    const auto& feb = cal["months"][1];                                // February 2026 starts on a Sunday
     CHECK(cal["days"].size() == j["days"].size() && cal["months"][3]["days"].size() == j["months"][3]["days"].size());   // as in `fasting`
     bool same = true;                                                  // the days of `fasting`, in the months of `calendar`
     for (const auto& month : j["months"])
