@@ -1,0 +1,13 @@
+# {{ year }}
+
+{{ escape_markdown(ui.pascha) }}: {{ pascha }}
+%% for month in months
+
+## {{ escape_markdown(month.name) }}
+
+| {{ escape_markdown(ui.date) }} | {{ escape_markdown(ui.weekday) }} | {{ escape_markdown(ui.fasting) }} | {{ escape_markdown(ui.reason) }} |
+|------|---------|------|------|
+%% for day in month.days
+| {{ day.date }} | {{ escape_markdown(day.weekday_name) }} | {{ escape_markdown(day.fasting) }} | {{ escape_markdown(day.label) }} |
+%% endfor
+%% endfor

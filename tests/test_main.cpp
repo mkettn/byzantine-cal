@@ -216,6 +216,19 @@ int main() {
     CHECK(ics.find("BEGIN:VEVENT\r\nUID:20260107-1@byzantine-cal\r\nDTSTAMP:20260107T000000Z\r\nDTSTART;VALUE=DATE:20260107\r\n"
                    "SUMMARY:Nicholas: Feast\\, day\r\nDESCRIPTION:Bishop of *Myra*.\\nMore.\r\nEND:VEVENT\r\n") != std::string::npos);
     CHECK(ics.find("SUMMARY:Nicholas\r\nDESCRIPTION") != std::string::npos && ics.find("SUMMARY:Rules\r\n") != std::string::npos);
+    // the other templates
+    const auto fmd = text_of("fasting", "fasting.md.inja", c);
+    CHECK(fmd.find("| Date | Weekday | Fasting | Reason |\n") != std::string::npos && fmd.find("## January\n\n| Date") != std::string::npos);
+    CHECK(fmd.find("| 2026-01-07 | Wednesday | no\\_oil | Later |\n") != std::string::npos);   // escaped
+    const auto fics = bcal::apply_line_mode(text_of("fasting", "fasting.ics.inja", c), "crlf");
+    CHECK(fics.find("DTSTART;VALUE=DATE:20260107\r\nSUMMARY:no_oil\r\nDESCRIPTION:Later\r\nEND:VEVENT\r\n") != std::string::npos);
+    CHECK(fics.find("UID:20260107-fasting@byzantine-cal\r\n") != std::string::npos && fics.find("SUMMARY:[\"a\"\\,\"b\"]\r\n") != std::string::npos);
+    bcal::YearCalendar h(2026, 13);
+    h.add_entry(make_entry("A<b>&", "event", {{D("25.12"), "x \"y\""}}, "Line 1\nLine <2>"));
+    const auto ehtml = text_of("events", "events.html.inja", h);
+    CHECK(ehtml.find("<!DOCTYPE html>\n<html>\n") == 0 && ehtml.find("<h3>2026-01-07, Wednesday</h3>\n<h4>A&lt;b&gt;&amp;: x &quot;y&quot;</h4>\n"
+                                                                    "<p>Line 1<br>Line &lt;2&gt;</p>\n") != std::string::npos);
+    CHECK(ehtml.compare(ehtml.size() - 8, 8, "</html>\n") == 0);
     // a backend serves any template, and the names are checked
     CHECK(throws<bcal::TemplateError>([&] { text_of("fasting", "events.md.inja", c); }));   // data the backend does not have
     CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));

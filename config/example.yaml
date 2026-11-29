@@ -10,5 +10,8 @@ language: en_US
 entries: [entries]
 outputs:
   - {backend: fasting, template: fasting.html.inja}
+  - {backend: fasting, template: fasting.md.inja}
+  - {backend: fasting, template: fasting.ics.inja, line_mode: crlf}
+  - {backend: events, template: events.html.inja, filter: {type: [saint, event]}}
   - {backend: events, template: events.md.inja, filter: {type: [saint, event]}}
   - {backend: events, template: events.ics.inja, line_mode: crlf, filter: {type: [saint, event]}}
