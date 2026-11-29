@@ -56,13 +56,13 @@ void ByzantineCalConfig::read(const fs::path& file, bool project) {
   if (!root.IsMap())
     throw ConfigError(location(file, root) + "the configuration must be a map of options");
 
-  auto dirs_of = [&](const YAML::Node& list, const char* option, const char* what = "directory") {
+  auto dirs_of = [&](const YAML::Node& list, const char* option, const char* what = "directories", const char* each = "directory") {
     if (!list.IsSequence())
-      throw ConfigError(location(file, list) + option + " must be a list of " + what + "s");
+      throw ConfigError(location(file, list) + option + " must be a list of " + what);
     std::vector<fs::path> dirs;
     for (const auto& item : list) {
       if (!item.IsScalar() || item.Scalar().empty())
-        throw ConfigError(location(file, item) + "the items of " + option + " must be " + what + " names");
+        throw ConfigError(location(file, item) + "the items of " + option + " must be " + each + " names");
       const fs::path dir = item.Scalar();
       dirs.push_back(dir.is_absolute() ? dir : (file.parent_path() / dir).lexically_normal());
     }
@@ -78,7 +78,9 @@ void ByzantineCalConfig::read(const fs::path& file, bool project) {
   for (const auto& option : root) {
     const std::string name = option.first.IsScalar() ? option.first.Scalar() : "";
     const bool project_option = name == "entries" || name == "outputs";
-    if (name != "template_dir" && name != "lang_dir" && name != "language" && !(project && project_option))
+    if (project_option && !project)
+      throw ConfigError(location(file, option.first) + name + " is only read from a project file");
+    if (name != "template_dir" && name != "lang_dir" && name != "language" && !project_option)
       throw ConfigError(location(file, option.first) + "unknown option" +
                         (option.first.IsScalar() ? " \"" + name + "\"" : ""));
     for (const auto& earlier : seen)
@@ -90,7 +92,7 @@ void ByzantineCalConfig::read(const fs::path& file, bool project) {
     } else if (name == "lang_dir") {
       put_first(dirs_of(option.second, "lang_dir"), lang_dirs_);
     } else if (name == "entries") {
-      entry_paths_ = dirs_of(option.second, "entries", "file or directory");
+      entry_paths_ = dirs_of(option.second, "entries", "files and directories", "file or directory");
     } else if (name == "outputs") {
       if (!option.second.IsSequence())
         throw ConfigError(location(file, option.second) + "outputs must be a list of {backend, format, file}");

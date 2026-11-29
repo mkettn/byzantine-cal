@@ -428,6 +428,22 @@ int main() {
       CHECK(l.find_template("two.inja") == dir / "p/tpl/two.inja" && l.entry_paths().size() == 1);
       CHECK(l.find_language_file("en_US") == dir / "d/lang/en_US.yaml");
     }
+    auto message = [&](const std::function<void()>& f) {
+      try { f(); } catch (const bcal::ConfigError& e) { return std::string(e.what()); }
+      return std::string();
+    };
+    // the file that is named is the one with the error
+    const auto defaults_file = write("d4.yaml", "language: a\nlanguage: b\n");
+    CHECK(message([&] { bcal::ByzantineCalConfig(write("ok.yaml", ""), defaults_file); }).find("d4.yaml:2: language is set twice") != std::string::npos);
+    CHECK(message([&] { bcal::ByzantineCalConfig(write("p2.yaml", "language: x\nentries: e\n"), write("ok2.yaml", "")); }).find("p2.yaml:2: entries must be") != std::string::npos);
+    CHECK(message([&] { bcal::ByzantineCalConfig(write("ok.yaml", ""), write("d5.yaml", "language: x\noutputs: []\n")); })
+              .find("d5.yaml:2: outputs is only read from a project file") != std::string::npos);
+    CHECK(bcal::ByzantineCalConfig(write("e1.yaml", "entries: []\noutputs: []\n")).outputs().empty());
+    for (const char* bad : {"outputs: [{backend: ~, format: a}]\n", "outputs: [{backend: a, format: b, file: ''}]\n"})
+      CHECK(kind(bad) == 1);
+    write("d6/tpl/only.inja", "defaults only");
+    const bcal::ByzantineCalConfig layered(write("p3.yaml", "language: x\n"), write("d6/defaults.yaml", "template_dir: [tpl]\n"));
+    CHECK(layered.find_template("only.inja") == dir / "d6/tpl/only.inja");   // a project without directories
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig(write("q.yaml", ""), dir / "nope.yaml"); }));   // missing defaults
     CHECK(throws<bcal::ConfigError>([&] { bcal::ByzantineCalConfig(write("q.yaml", ""), write("d2.yaml", "entries: [a]\n")); }));   // not in defaults
     CHECK(bcal::ByzantineCalConfig(write("q.yaml", ""), write("d3.yaml", "language: fr_FR\n")).language() == "fr_FR");   // from defaults
