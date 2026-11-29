@@ -15,15 +15,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ github.event.release.tag_name }}
       - name: Version from tag
         id: version
         env:
           tag: ${{ github.event.release.tag_name }}
         run: |
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $tag is not v#.#.#"; exit 1; }
-          echo "version=$tag-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBCAL_VERSION=${{ steps.version.outputs.version }}
+          echo "version=$tag-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBCAL_VERSION=${{ steps.version.outputs.version }}"
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure
       - name: Package and upload
@@ -32,5 +32,5 @@ jobs:
           tag: ${{ github.event.release.tag_name }}
         run: |
           DESTDIR="$PWD/stage" cmake --install build --prefix /usr/local
-          tar -C stage -czf "byzantine-cal-$tag-linux-${{ matrix.arch }}.tar.gz" usr
+          tar -C stage/usr/local --owner=0 --group=0 --numeric-owner -czf "byzantine-cal-$tag-linux-${{ matrix.arch }}.tar.gz" bin lib share
           gh release upload "$tag" byzantine-cal-*.tar.gz --clobber

@@ -40,8 +40,8 @@ cmake --install build
 The program goes to `<prefix>/bin`. The templates in `tpl/` and the language files in `lang/` go to
 `<prefix>/lib/byzantine-cal`, and an example configuration to `<prefix>/share/doc/byzantine-cal`.
 Publishing a GitHub release tagged `v#.#.#` builds and uploads `linux-amd64` and `linux-arm64`
-archives (extract with `tar -C / -xzf`); `--version` then shows `v#.#.#-<git short hash>`. Without
-`-DBCAL_VERSION=...` it shows the version of `project()`.
+archives (extract with `tar -C /usr/local -xzf`); `--version` then shows `v#.#.#-<git short hash>`. Without
+`-DBCAL_VERSION=...` it shows `v` plus the version of `project()`.
 The program needs a project file, see [Configuration](docs/configuration.md).
 
 ## Run
