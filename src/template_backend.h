@@ -27,7 +27,7 @@ std::string escape_ics(const std::string& text);
 // (as RFC 5545 does for iCalendar). The line ends stay as they are (LF, CRLF or CR).
 std::string fold_lines(const std::string& text, size_t octets);
 
-// The line ends of a text: preserve leaves it as it is, cr, crlf and lf make all line ends that.
+// The line ends of a text: preserve leaves it as it is, crlf and lf make all line ends that (a lone CR is a line end too).
 // An unknown mode is a std::invalid_argument.
 std::string apply_line_mode(const std::string& text, const std::string& mode);
 

@@ -28,7 +28,7 @@ struct OutputSpec {
   std::string backend;
   std::string template_file;        // a name in a template_dir
   std::optional<std::string> file;  // relative to the output directory, default: the template's name
-  std::string line_mode = "preserve";  // preserve, cr, crlf or lf
+  std::string line_mode = "preserve";  // preserve, crlf or lf
 };
 
 class ByzantineCalConfig {

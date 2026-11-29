@@ -22,7 +22,7 @@ template, edit the copy and put its directory first in `template_dir`.
 ## Line ends
 
 The text of a template has the line ends of the template file. An output can change them with
-`line_mode`: `preserve` (the default) leaves them as they are, `lf`, `crlf` and `cr` make all line
+`line_mode`: `preserve` (the default) leaves them as they are, `lf` and `crlf` make all line
 ends that. The iCalendar template, for example, is meant for `crlf`:
 
 ```yaml

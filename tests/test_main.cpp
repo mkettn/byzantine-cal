@@ -161,7 +161,8 @@ int main() {
     const std::string mixed = "a\r\nb\rc\nd\n\n";
     CHECK(bcal::apply_line_mode(mixed, "preserve") == mixed);
     CHECK(bcal::apply_line_mode(mixed, "lf") == "a\nb\nc\nd\n\n" && bcal::apply_line_mode(mixed, "crlf") == "a\r\nb\r\nc\r\nd\r\n\r\n");
-    CHECK(bcal::apply_line_mode(mixed, "cr") == "a\rb\rc\rd\r\r" && bcal::apply_line_mode("no end", "crlf") == "no end" && bcal::apply_line_mode("", "cr").empty());
+    CHECK(bcal::apply_line_mode("no end", "crlf") == "no end" && bcal::apply_line_mode("", "lf").empty());
+    CHECK(throws<std::invalid_argument>([&] { bcal::apply_line_mode("a", "cr"); }));
     CHECK(bcal::apply_line_mode("a\r\r\nb", "lf") == "a\n\nb");   // \r and \r\n are two line ends
     CHECK(throws<std::invalid_argument>([&] { bcal::apply_line_mode("a", "dos"); }));
   }

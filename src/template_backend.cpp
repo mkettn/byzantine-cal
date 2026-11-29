@@ -85,7 +85,7 @@ std::string fold_lines(const std::string& text, size_t octets) {
 
 std::string apply_line_mode(const std::string& text, const std::string& mode) {
   if (mode == "preserve") return text;
-  const std::string eol = mode == "cr" ? "\r" : mode == "crlf" ? "\r\n" : mode == "lf" ? "\n" : throw std::invalid_argument("unknown line mode " + mode);
+  const std::string eol = mode == "crlf" ? "\r\n" : mode == "lf" ? "\n" : throw std::invalid_argument("unknown line mode " + mode);
   std::string out;
   for (size_t i = 0; i < text.size(); ++i) {
     if (text[i] == '\r' || text[i] == '\n') {

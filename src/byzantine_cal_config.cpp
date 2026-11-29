@@ -87,8 +87,8 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
           } else if (key == "file") {
             output.file = value;
           } else if (key == "line_mode") {
-            if (value != "preserve" && value != "cr" && value != "crlf" && value != "lf")
-              throw ConfigError(location(file, kv.second) + "line_mode must be preserve, cr, crlf or lf");
+            if (value != "preserve" && value != "crlf" && value != "lf")
+              throw ConfigError(location(file, kv.second) + "line_mode must be preserve, crlf or lf");
             output.line_mode = value;
           }
         }
