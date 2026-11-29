@@ -131,4 +131,14 @@ std::string expand_name(const std::string& pattern, int year, const std::string&
   return out;
 }
 
+std::filesystem::path output_path(const std::optional<std::string>& file, const std::string& template_file,
+                                  int year, const std::string& language) {
+  const std::filesystem::path path = expand_name(file.value_or(template_file.substr(0, template_file.size() - 5)), year, language);
+  if (path.empty() || path.is_absolute() || path.filename().empty() || path.filename() == "." || path.filename() == "..")
+    throw ConfigError("the output file " + path.string() + " must be a file name inside the output directory");
+  for (const auto& part : path)
+    if (part == "..") throw ConfigError("the output file " + path.string() + " must be inside the output directory");
+  return path.lexically_normal();
+}
+
 }  // namespace bcal

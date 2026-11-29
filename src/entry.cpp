@@ -203,7 +203,10 @@ std::vector<Entry> load_yaml(const fs::path& file) {
 }  // namespace
 
 std::vector<Entry> load_entry_file(const fs::path& file) {
-  return file.extension() == ".yaml" ? load_yaml(file) : load_markdown(file);
+  if (file.extension() == ".yaml") return load_yaml(file);
+  std::error_code ec;
+  if (file.extension() != ".md" && fs::is_regular_file(file, ec)) fail(file, 1, "an entry file must be a .md or a .yaml file");
+  return load_markdown(file);
 }
 
 std::vector<Entry> load_entries(const fs::path& dir, const std::optional<std::string>& language) {

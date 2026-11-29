@@ -39,7 +39,7 @@ cmake --install build
 
 The program goes to `<prefix>/bin`. The templates in `tpl/` and the language files in `lang/` go to
 `<prefix>/lib/byzantine-cal`, and an example configuration to `<prefix>/share/doc/byzantine-cal`.
-The program needs a configuration file, see [Configuration](docs/configuration.md).
+The program needs a project file, see [Configuration](docs/configuration.md).
 
 ## Run
 

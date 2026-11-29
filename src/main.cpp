@@ -114,27 +114,35 @@ int main(int argc, char** argv) {
     }
     const auto entries = bcal::load_entry_paths(config.entry_paths(), name);
     spdlog::info("{}: OK ({} entries)", project.string(), entries.size());
+
+    // The outputs: the backend and the format are known, and no two are written to the same file.
+    // Checking only, the year and the language are not known and replaced by something.
+    const std::string lang = name.value_or("lang");
+    std::set<fs::path> seen;
+    std::vector<std::pair<const bcal::Backend*, std::pair<std::string, fs::path>>> outputs;  // backend, template, file
+    for (const auto& output : config.outputs()) {
+      const auto& backend = bcal::find_backend(output.backend);
+      bcal::require_format(backend, output.format);
+      const auto template_file = bcal::template_name(backend, output.format);
+      const auto path = bcal::output_path(output.file, template_file, generate ? year : 2000, lang);
+      if (!seen.insert(path).second)
+        throw bcal::ConfigError(project.string() + ": two outputs are written to " + path.string());
+      outputs.push_back({&backend, {template_file, path}});
+    }
     if (!generate) return 0;
+    if (outputs.empty()) throw bcal::ConfigError(project.string() + ": no outputs to generate");
 
     const auto find = [&](const std::string& l) { return config.find_language_file(l); };
     const bcal::Language language(find(*name), find);
     bcal::YearCalendar calendar(year, offset_days);
     for (const auto& entry : entries) calendar.add_entry(entry);
 
-    if (config.outputs().empty()) throw bcal::ConfigError(project.string() + ": no outputs to generate");
     const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
-    std::set<fs::path> seen;
-    for (const auto& output : config.outputs()) {
-      const auto& backend = bcal::find_backend(output.backend);
-      bcal::require_format(backend, output.format);
-      const auto template_file = bcal::template_name(backend, output.format);
-      const auto text = bcal::generate(backend, output.format, bcal::read_template(config.find_template(template_file)),
-                                       calendar, language);
-      const auto file = directory / bcal::expand_name(
-          output.file.value_or(template_file.substr(0, template_file.size() - 5)), year, *name);  // without .inja
-      if (!seen.insert(file.lexically_normal()).second)
-        throw bcal::ConfigError(project.string() + ": two outputs are written to " + file.string());
-      files.emplace_back(file, text);
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      const auto& [backend, target] = outputs[i];
+      const auto text = bcal::generate(*backend, config.outputs()[i].format,
+                                       bcal::read_template(config.find_template(target.first)), calendar, language);
+      files.emplace_back(directory / target.second, text);
     }
   } catch (const bcal::ConfigFileError& e) {
     spdlog::error("{}", e.what());

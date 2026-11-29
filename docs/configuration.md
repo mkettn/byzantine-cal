@@ -30,7 +30,7 @@ outputs:               # what to generate
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
 | `entries` | A list of files and directories with [entries](entries.md), in this order. |
-| `outputs` | A list of outputs. `backend` and `format` are required text, see [Templates](templates.md#backends-and-formats). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. |
+| `outputs` | A list of outputs. `backend` and `format` are required text, see [Templates](templates.md#backends-and-formats). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
 
 Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
 the project file, as it was given (a symlink is not followed). The first directory that has the
@@ -66,6 +66,12 @@ template_dir:
 ```
 
 There is no configuration that is built into the program: the project file is its argument.
+
+## Checking
+
+Without `--year` the program checks the project file and loads its entries, and it checks what
+does not depend on the year: the backend and the format of the outputs, and their file names.
+Templates and languages are only needed, and found, when the outputs are generated.
 
 ## Errors
 

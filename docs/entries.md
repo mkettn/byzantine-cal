@@ -1,9 +1,9 @@
 # Entries
 
 An entry is something that is celebrated or remembered on one or more days of the year, for example
-a saint with a feast day or a historical event. Entries are read from the files of a directory: every
-file whose name ends in `.md` or `.yaml` (in lowercase, so not `.yml`) is read, in the byte order
-of the file names.
+a saint with a feast day or a historical event. The `entries` of a project are files and
+directories. A file must end in `.md` or `.yaml` (in lowercase, so not `.yml`). In a directory every
+such file is read, in the byte order of the file names, and other files are skipped.
 
 ## Markdown files
 
@@ -91,9 +91,11 @@ entries are ignored because of their `lang`.
 
 ## From C++
 
-`load_entry_file()` and `load_entries()` (`src/entry.h`) read a file and a directory into `Entry`s
-with the `name`, `type`, `lang`, `description`, `days` and the `file`. An item of `days` (`EntryDay`) has a `Day`, an optional `end` for a range, a `title`, the weekdays it `apply_to` and the other annotations as `data`.
-`load_entries()` takes the language to select as an optional second argument, compared exactly
+`load_entry_file()`, `load_entries()` and `load_entry_paths()` (`src/entry.h`) read a file, a directory
+and a list of files and directories into `Entry`s with the `name`, `type`, `lang`, `description`,
+`days` and the `file`. An item of `days` (`EntryDay`) has a `Day`, an optional `end` for a range, a
+`title`, the weekdays it `apply_to` and the other annotations as `data`. `load_entries()` and
+`load_entry_paths()` take the language to select as an optional second argument, compared exactly
 (`de_de` is not `de_DE`). They throw `std::invalid_argument` for an invalid file and
 `ConfigFileError` for one that cannot be read.
 

@@ -74,9 +74,10 @@ program adds:
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
 - **`escape_ics(text)`** escapes `\`, `;`, `,` and newlines for an iCalendar text value.
+- **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
+  leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
 - **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind, and
   one at the end of a line takes the line break with it.
-- **Line statements** start with `%%`. Inja's default, `##`, would be a Markdown heading.
 
 An example that lists the entries of each day:
 

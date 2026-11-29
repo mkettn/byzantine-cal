@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <optional>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -36,5 +37,10 @@ std::string generate(const Backend& backend, const std::string& format, const st
 
 // The name of an output file: $year and $lang are replaced, $$ is a $. ConfigError for another name.
 std::string expand_name(const std::string& pattern, int year, const std::string& language);
+
+// The path of an output relative to the output directory: the expanded `file`, or the name of the
+// template without .inja. ConfigError for a name that is not inside the directory.
+std::filesystem::path output_path(const std::optional<std::string>& file, const std::string& template_file,
+                                  int year, const std::string& language);
 
 }  // namespace bcal

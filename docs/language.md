@@ -30,7 +30,8 @@ weekdays: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
 ui:
   date: Date
   weekday: Weekday
-  data: Data
+  fasting: Fasting
+  reason: Reason
   pascha: Pascha
 ```
 

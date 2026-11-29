@@ -208,6 +208,11 @@ int main() {
     CHECK(throws<bcal::ConfigError>([&] { bcal::require_format(bcal::find_backend("events"), "html"); }));
     CHECK(!throws<bcal::ConfigError>([&] { bcal::require_format(bcal::find_backend("events"), "ics"); }));
     CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));
+    // output paths are inside the output directory
+    const auto path_of = [](const char* file) { return bcal::output_path(std::string(file), "events.md.inja", 2026, "de_DE"); };
+    CHECK(path_of("a/./b-$year.$lang") == "a/b-2026.de_DE" && bcal::output_path(std::nullopt, "events.md.inja", 1, "x") == "events.md");
+    for (const char* bad : {"/abs.md", "../x.md", "a/../b.md", "a/..", "", "dir/", "."})
+      CHECK(throws<bcal::ConfigError>([&] { path_of(bad); }));
     // names of output files
     CHECK(bcal::expand_name("a-$year.$lang.ics", 2026, "de_DE") == "a-2026.de_DE.ics" && bcal::expand_name("$$year", 1, "x") == "$year");
     CHECK(bcal::expand_name("plain", 1, "x") == "plain" && bcal::expand_name("", 1, "x").empty());
@@ -313,6 +318,26 @@ int main() {
     CHECK(throws<bcal::ConfigFileError>([&] { c.find_language_file("de_DE"); }));        // no lang_dir
     CHECK(bcal::ByzantineCalConfig(write("o.yaml", "language: any thing!\n")).language() == "any thing!");
 
+  }
+
+  // --- entries of files and directories
+  {
+    Sandbox sb;
+    sb.write("e/b.md", "---\nname: B\nlang: de_DE\ndays: [\"02.01\"]\n---\n");
+    sb.write("e/a.yaml", "name: A\ndays: [\"01.01\"]\n---\nname: A2\nlang: en_US\ndays: [\"01.01\"]\n");
+    sb.write("f.yaml", "name: F\ndays: [\"03.01\"]\n");
+    sb.write("g.md", "---\nname: G\ndays: [\"04.01\"]\n---\n");
+    auto names = [&](std::vector<std::filesystem::path> paths, const std::optional<std::string>& l = std::nullopt) {
+      std::string out;
+      for (const auto& e : bcal::load_entry_paths(paths, l)) out += e.name + ";";
+      return out;
+    };
+    CHECK(names({sb.dir / "f.yaml", sb.dir / "e", sb.dir / "g.md"}) == "F;A;A2;B;G;");   // in the order of the list
+    CHECK(names({sb.dir / "g.md", sb.dir / "f.yaml"}) == "G;F;" && names({}).empty());
+    CHECK(names({sb.dir / "e", sb.dir / "f.yaml"}, "de_DE") == "A;B;F;" && names({sb.dir / "e"}, "fr_FR") == "A;");
+    CHECK(throws<bcal::ConfigFileError>([&] { names({sb.dir / "nope.yaml"}); }));
+    sb.write("h.yml", "name: H\ndays: [\"05.01\"]\n");
+    CHECK(throws<std::invalid_argument>([&] { names({sb.dir / "h.yml"}); }));   // not .md or .yaml
   }
 
   // --- languages
