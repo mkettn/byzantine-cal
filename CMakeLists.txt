@@ -91,7 +91,7 @@ if(BUILD_TESTING)
   bcal_generate(gen_events_md "${OLD}|${CFG}/bcal.yaml" 0 "" events.md
                 "## January.+### 2026-01-19, Monday.+#### Theophany.+The \\*baptism\\* of the Lord.")
   bcal_generate(gen_calendar "${OLD}|${CFG}/calendar.yaml" 0 "" calendar.txt
-                "January.+-,.-,.-,.1,.2,.3,.4,.;.+February.+23\\*,.24\\*,.+March.+30\\*,.31\\*,.-,.-,.-,.-,.-,.;")
+                "January.+-,.-,.-,.1,.2,.3,.4,./.5,.6,.7\\*,.+February.+/.23\\*,.24\\*,.25\\*,.26\\*,.27\\*,.28\\*,.-,./.+March.+/.30\\*,.31\\*,.-,.-,.-,.-,.-,./")
   bcal_generate(gen_events_ics "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics
                 "DTSTART;VALUE=DATE:20260119.+SUMMARY:Theophany.+DESCRIPTION:The \\*baptism")
   # The line ends of an output: the template's (preserve), or crlf, lf; and fold() in a template.
