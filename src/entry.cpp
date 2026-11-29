@@ -112,11 +112,16 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
           for (const auto& n : kv.second) add_weekdays(n);
         else
           add_weekdays(kv.second);
+        if (entry_day.apply_to.empty()) fail(file, line_of(kv.first, base), "apply_to has no weekdays");
       } else if (kv.second.IsNull()) {
         fail(file, line_of(kv.first, base), "the annotation \"" + key + "\" has no value" +
                  (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
       } else {
-        entry_day.data[key] = to_json(kv.second);
+        try {
+          entry_day.data[key] = to_json(kv.second);
+        } catch (const YAML::Exception&) {  // a key that is not text, inside the value
+          fail(file, line_of(kv.second, base), "the annotation \"" + key + "\" has a name that is not text");
+        }
       }
     }
   };
@@ -150,7 +155,7 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
         add(kv.first, kv.first.Scalar(), kv.second);
       }
     } else {
-      fail(file, line_of(item, base), "a day must be a date or \"date: title\"");
+      fail(file, line_of(item, base), "a day must be a date or \"date: value\"");
     }
   }
   return entry;

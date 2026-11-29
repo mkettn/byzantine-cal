@@ -50,7 +50,8 @@ days: ["09.07"]
   `lang` is used for every language. The value is compared as it is, `de_AT` is not `de_DE`.
 - **`days`** is a list with at least one item. An item is a date, or a map of `date: value` (one or
   more pairs). The value is a title, the reason for the day, or a map of annotations, see below.
-  The same date with two titles goes in two items.
+  The same date with two titles goes in two items. A day lists every item that is on it, so an
+  entry with overlapping items is on that day more than once.
 - **Dates** have the syntax of the [calendar file](dates.md): `DD.MM` and Pascha-relative dates such
   as `p+7`. Put them in quotes. They are in the calendar that is chosen on the command line, so
   `--old` shifts them like the dates of the fasting rules.
@@ -73,13 +74,14 @@ days:
 ```
 
 - **`title`** is the title of the day, like the plain string.
-- **`apply_to`** limits the days of a range to some weekdays: text such as `mon..fri` or `sat,sun`
+- **`apply_to`** limits the days of a range (or of a single date) to some weekdays, the weekdays of
+  the dates in the chosen calendar, so after the shift of `--old`: text such as `mon..fri` or `sat,sun`
   (the syntax of the weekday rules in the [calendar file](dates.md)), or a list of them. Without it
   a range applies to every day. In a one-line map (`{...}`) a comma ends a value, so a list of
   weekdays needs quotes or a YAML list: `{apply_to: "sat,sun"}`. Without them `sun` would be an
   annotation without a value, which is an error.
-- **Anything else** (`fasting`, `note`, ...) is data, and is kept as it is, as JSON, in
-  `EntryDay::data`. It is not checked here; what it means is for the output that uses it. An
+- **Anything else** (`fasting`, `note`, ...) is data, and is kept as JSON in `EntryDay::data`:
+  maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked here; what it means is for the output that uses it. An
   annotation needs a value.
 
 An invalid file is an error with the file and line, like an invalid calendar file, also if its

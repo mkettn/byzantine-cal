@@ -598,6 +598,11 @@ int main() {
       CHECK(a.days[3].title == "Feast" && a.days[3].data.empty() && a.days[4].data.empty());
       CHECK(load_one(sb.write("a2.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: \"sat,sun\"}\n---\n")).days[0].apply_to == bcal::Weekdays({5, 6}));
     }
+    CHECK(load_one(sb.write("n.md", "---\nname: A\ndays:\n  - \"01.01\": {n: 1, b: yes, l: [x, ~], m: {k: 2.50}}\n---\n")).days[0].data ==
+          nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
+    CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
+    CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: []}\n---\n", "a10.md:4: apply_to has no weekdays"));
+    CHECK(bad("a11.yaml", "name: A\ndays: [\"01.01\"]\n---\nname: B\ndays:\n  - \"01.01\": {apply_to: funday}\n", "a11.yaml:6: apply_to:"));
     CHECK(bad("a3.md", "---\nname: A\ndays:\n  - \"01.01..05.01\": {apply_to: funday}\n---\n", "a3.md:4: apply_to:"));
     CHECK(bad("a4.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [[x]]}\n---\n", "a4.md:4: apply_to: weekdays must be text"));
     CHECK(bad("a5.md", "---\nname: A\ndays:\n  - \"01.01..05.01\": {apply_to: sat,sun, fasting: no_dairy}\n---\n",
@@ -732,6 +737,10 @@ int main() {
     bcal::YearCalendar nonexistent(2026);
     nonexistent.add_entry(entry("Never", {{D("29.02"), "", D("05.03")}}));
     CHECK(nonexistent.at(3, 1).entries.empty() && nonexistent.at(3, 5).entries.empty());   // 29.02.2026 does not exist
+    bcal::YearCalendar old(2026, 13);   // apply_to is the weekday of the shifted date: 25.12.+13 = Wed 7.1., 26.12. = Thu
+    old.add_entry(entry("Old", {{D("25.12"), "", D("27.12"), {2}}, {D("25.12"), "", std::nullopt, {3}}}));
+    CHECK(old.at(1, 7).entries.size() == 1 && old.at(1, 8).entries.size() == 0 && old.at(1, 9).entries.size() == 0);
+    CHECK(old.at(1, 7).entries[0].day->apply_to == bcal::Weekdays({2}));
     bcal::YearCalendar lent(2026);
     lent.add_entry(entry("Lent", {{D("p-7"), "", D("p-1"), {0, 1, 2, 3, 4}}, {D("p-7"), "", D("p-1"), {5, 6}}}));
     CHECK(lent.at(4, 5).entries.size() == 1 && lent.at(4, 5).entries[0].day->apply_to == bcal::Weekdays({5, 6}));   // Sunday
