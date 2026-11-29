@@ -196,6 +196,8 @@ int main() {
     CHECK(feb["name"] == "February" && feb["weeks"].size() == 5 && feb["weeks"][0][5].is_null() && feb["weeks"][0][6]["day"] == 1);
     CHECK(feb["weeks"][0][6]["entries"].empty() && feb["weeks"][4][0]["date"] == "2026-02-23" && feb["weeks"][4][0]["weekday"] == 1);
     CHECK(feb["weeks"][4][0]["entries"].size() == 1 && feb["weeks"][4][0]["entries"][0]["data"]["fasting"] == "no_meat");
+    CHECK(feb["weeks"][4][0]["data"]["fasting"] == "no_meat" && feb["weeks"][4][0]["data"].size() == 1 && feb["weeks"][0][6]["data"].is_object() && feb["weeks"][0][6]["data"].empty());
+    CHECK(cal["months"][0]["weeks"][1][2]["date"] == "2026-01-07" && cal["months"][0]["weeks"][1][2]["data"]["fasting"] == "no_oil");   // the last of two rules
     CHECK(feb["weeks"][4][5]["day"] == 28 && feb["weeks"][4][6].is_null());
     auto grid = [&](int year, unsigned month) {                         // the weeks of a month without entries
       bcal::YearCalendar y(year, 0);

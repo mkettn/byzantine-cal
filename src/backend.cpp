@@ -86,7 +86,7 @@ class EventsBackend : public Backend {
 };
 
 // Every day of the year in month grids: the weeks of a month, Monday first, 7 cells each; a cell is a
-// day with its entries, or null before the 1st and after the last day of the month.
+// day with its entries and their merged data, or null before the 1st and after the last day of the month.
 class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
@@ -100,6 +100,8 @@ class CalendarBackend : public Backend {
     for (const auto& day : calendar) {
       auto cell = day_json(day.date, language);
       cell["entries"] = entries_json(day);
+      cell["data"] = nlohmann::json::object();
+      for (const auto& ref : day.entries) cell["data"].update(ref.day->data);   // the later item wins per key
       const unsigned month = cell["month"];
       if (months.empty() || months.back()["number"] != month) {
         if (!week.empty()) end_week();
