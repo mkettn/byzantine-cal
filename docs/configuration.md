@@ -20,8 +20,8 @@ entries:               # files and directories with entries
   - entries
   - fasting.yaml
 outputs:               # what to generate
-  - {backend: fasting, format: html}
-  - {backend: events, format: ics, file: events-$year.ics}
+  - {backend: fasting, template: fasting.html.inja}
+  - {backend: events, template: events.ics.inja, file: events-$year.ics, line_mode: crlf, fold: 75}
 ```
 
 | Option | Meaning |
@@ -30,7 +30,7 @@ outputs:               # what to generate
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
 | `entries` | A list of files and directories with [entries](entries.md), in this order. |
-| `outputs` | A list of outputs. `backend` and `format` are required text, see [Templates](templates.md#backends-and-formats). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
+| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `line_mode` (`preserve`, `cr`, `crlf` or `lf`) and `fold` (a number of octets) change the lines of the text, see [Templates](templates.md#line-ends-and-folding). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
 
 Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
 the project file, as it was given (a symlink is not followed). The first directory that has the
@@ -53,8 +53,8 @@ lang_dir:
 language: en_US
 entries: [entries]
 outputs:
-  - {backend: fasting, format: html}
-  - {backend: events, format: md}
+  - {backend: fasting, template: fasting.html.inja}
+  - {backend: events, template: events.md.inja}
 ```
 
 To use other templates or languages, list your own directory first:
@@ -70,17 +70,16 @@ There is no configuration that is built into the program: the project file is it
 ## Checking
 
 Without `--year` the program checks the project file and loads its entries, and it checks what
-does not depend on the year: the backend and the format of the outputs, and their file names (a
+does not depend on the year: the backend of the outputs, the templates and their file names (a
 name with `$year` or `$lang` is not compared with the others). A missing `language` is only an
-error when the outputs are generated.
-Templates and languages are only needed, and found, when the outputs are generated.
+error when the outputs are generated, and the language files are only needed then.
 
 ## Errors
 
 A project file that cannot be read, a template, language or entry file that is not found, and an
 invalid project are errors, see the exit status in the [README](../README.md#run). So is a missing
 `language` when generating, if neither the project file nor `--lang` sets one, and an output with an unknown
-backend, a format the backend does not support, or a file name that another output also has.
+backend, a template that is not found, or a file name that another output also has.
 
 ## Running without installing
 

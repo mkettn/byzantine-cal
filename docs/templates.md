@@ -4,21 +4,33 @@ The outputs are produced by *backends*. A backend turns the calendar of a year i
 it with a template. The templates use [inja](https://github.com/pantor/inja), a template engine
 with a Jinja-like syntax.
 
-## Backends and formats
+## Backends and templates
 
-An output of the [project file](configuration.md#the-project-file) names a backend and a format. The
-template is called `<backend>.<format>.inja` and is found through the `template_dir` option. Without
-a `file` the output is written to the output directory (`--output-dir`) under the name of the
-template without `.inja`. A backend supports only some formats:
+An output of the [project file](configuration.md#the-project-file) names a backend and a template.
+The backend builds the data, and the template, which is found through the `template_dir` option,
+makes the text of any format of it. Without a `file` the output is written to the output directory
+(`--output-dir`) under the name of the template without `.inja`.
 
-| Backend | Formats | Output |
+| Backend | Data | Shipped templates |
 |---|---|---|
-| `fasting` | `html` | `fasting.html`: the days with a fasting rule, in a table for each month. |
-| `events` | `md`, `ics` | `events.md`: the entries of each day, with their descriptions. `events.ics`: an iCalendar file (RFC 5545) with an all-day event for every entry on a day. |
+| `fasting` | The days with a fasting rule. | `fasting.html.inja`: a table for each month. |
+| `events` | The days with entries. | `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every entry on a day. |
 
-To change an output, copy its template, edit the copy and put its directory first in `template_dir`.
-The `ics` output has CRLF line ends and lines of at most 75 octets: the program does that, so the
-template does neither.
+A template that uses data its backend does not have is an error. To change an output, copy its
+template, edit the copy and put its directory first in `template_dir`.
+
+## Line ends and folding
+
+The text of a template has the line ends of the template file. An output can change them with
+`line_mode`: `preserve` (the default) leaves them as they are, `lf`, `crlf` and `cr` make all line
+ends that. `fold` folds the lines that are longer than a number of octets, as iCalendar wants it:
+the rest of the line goes on the next line, after a space, and no multi-byte character is split.
+The iCalendar template, for example, is meant for `line_mode: crlf` and `fold: 75`:
+
+```yaml
+outputs:
+  - {backend: events, template: events.ics.inja, line_mode: crlf, fold: 75}
+```
 
 ## The fasting backend
 
@@ -95,15 +107,16 @@ argument) is an error, see the exit status in the [README](../README.md#run).
 ## From C++
 
 A backend (`src/backend.h`) turns a `YearCalendar` and a `Language` into the JSON of the template with
-`model()`. `find_backend()` gets one by its name (`ConfigError` for an unknown one), `template_name()` gives
-the name of its template, and `generate()` renders the text of a template with the model of a backend
-(`ConfigError` if the backend does not support the format, `TemplateError` if the template fails):
+`model()`. `find_backend()` gets one by its name (`ConfigError` for an unknown one), and `generate()`
+renders the text of a template with the model of a backend (`TemplateError` if the template fails):
 
 ```cpp
 const bcal::Backend& backend = bcal::find_backend("events");
-std::string text = bcal::generate(backend, "md", bcal::read_template(path), calendar, language);
+std::string text = bcal::generate(backend, bcal::read_template(path), calendar, language);
+text = bcal::apply_line_mode(bcal::fold_lines(text, 75), "crlf");
 ```
 
 `read_template()` (`src/template_backend.h`) reads the template file (`TemplateFileError` if it
-cannot), and `render_template()` renders a template text with any JSON. A new backend is a class
-that names the formats it supports and builds the model of the days it shows.
+cannot), and `render_template()` renders a template text with any JSON. `fold_lines()` and
+`apply_line_mode()` are the `fold` and `line_mode` of an output. A new backend is a class that
+builds the model of the days it shows.

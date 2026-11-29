@@ -9,6 +9,6 @@ lang_dir:
 language: en_US
 entries: [entries]
 outputs:
-  - {backend: fasting, format: html}
-  - {backend: events, format: md}
-  - {backend: events, format: ics}
+  - {backend: fasting, template: fasting.html.inja}
+  - {backend: events, template: events.md.inja}
+  - {backend: events, template: events.ics.inja, line_mode: crlf, fold: 75}

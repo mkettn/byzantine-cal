@@ -22,11 +22,14 @@ class ConfigFileError : public ConfigError {
 YAML::Node load_yaml_file(const std::filesystem::path& file, const char* kind);
 std::string location(const std::filesystem::path& file, const YAML::Node& node);
 
-// One output of a project file: what to generate, and the name of the file.
+// One output of a project file: the backend, the template to render its data with, and the name
+// of the file.
 struct OutputSpec {
   std::string backend;
-  std::string format;
+  std::string template_file;        // a name in a template_dir
   std::optional<std::string> file;  // relative to the output directory, default: the template's name
+  std::string line_mode = "preserve";  // preserve, cr, crlf or lf
+  std::optional<int> fold;          // fold lines longer than this number of octets
 };
 
 class ByzantineCalConfig {
