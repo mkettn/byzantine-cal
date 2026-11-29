@@ -24,9 +24,10 @@ target_link_libraries(bcal PUBLIC yaml-cpp::yaml-cpp spdlog::spdlog
                       nlohmann_json::nlohmann_json pantor::inja)
 target_compile_options(bcal PRIVATE -Wall -Wextra -Wpedantic)
 
+set(BCAL_VERSION "v${PROJECT_VERSION}" CACHE STRING "Version shown by --version")
 add_executable(byzantine-cal src/main.cpp)
 target_link_libraries(byzantine-cal PRIVATE bcal docopt_s)
-target_compile_definitions(byzantine-cal PRIVATE BCAL_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(byzantine-cal PRIVATE BCAL_VERSION="${BCAL_VERSION}")
 target_compile_options(byzantine-cal PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS byzantine-cal RUNTIME DESTINATION bin)

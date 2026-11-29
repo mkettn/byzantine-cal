@@ -1,0 +1,36 @@
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  release:
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Version from tag
+        id: version
+        env:
+          tag: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $tag is not v#.#.#"; exit 1; }
+          echo "version=$tag-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBCAL_VERSION=${{ steps.version.outputs.version }}
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure
+      - name: Package and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          tag: ${{ github.event.release.tag_name }}
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build --prefix /usr/local
+          tar -C stage -czf "byzantine-cal-$tag-linux-${{ matrix.arch }}.tar.gz" usr
+          gh release upload "$tag" byzantine-cal-*.tar.gz --clobber
