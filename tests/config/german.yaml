@@ -3,3 +3,6 @@ template_dir:
 lang_dir:
   - ../../lang
 language: de_DE
+entries: [../project/entries]
+outputs:
+  - {backend: events, format: md}

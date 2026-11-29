@@ -1,9 +1,9 @@
 # Entries
 
 An entry is something that is celebrated or remembered on one or more days of the year, for example
-a saint with a feast day or a historical event. Entries are read from the files of a directory: every
-file whose name ends in `.md` or `.yaml` (in lowercase, so not `.yml`) is read, in the byte order
-of the file names.
+a saint with a feast day or a historical event. The `entries` of a project are files and
+directories. A file must end in `.md` or `.yaml` (in lowercase, so not `.yml`). In a directory every
+such file is read, in the byte order of the file names, and other files are skipped.
 
 ## Markdown files
 
@@ -52,11 +52,11 @@ days: ["09.07"]
   more pairs). The value is a title, the reason for the day, or a map of annotations, see below.
   The same date with two titles goes in two items. A day lists every item that is on it, so an
   entry with overlapping items is on that day more than once.
-- **Dates** have the syntax of the [calendar file](dates.md): `DD.MM` and Pascha-relative dates such
+- **Dates** have the syntax of [dates](dates.md): `DD.MM` and Pascha-relative dates such
   as `p+7`. Put them in quotes. They are in the calendar that is chosen on the command line, so
   `--old` shifts them like the dates of the fasting rules.
 - **Ranges** such as `"20.05..25.05"` or `"p..p+7"` put the entry on every day from the first to the
-  last, ends included, with the rules of the ranges in the [calendar file](dates.md): they may
+  last, ends included, with the rules of the ranges in [dates](dates.md): they may
   cross New Year, a range with a date that does not exist in the year (`29.02`) has no days, and
   a Pascha-relative range must not end before it starts. `apply_to` limits a range to weekdays.
 
@@ -75,23 +75,27 @@ days:
 
 - **`title`** is the title of the day, like the plain string.
 - **`apply_to`** limits the days of a range (or of a single date) to some weekdays, the weekdays of
-  the dates in the chosen calendar, so after the shift of `--old`: text such as `mon..fri` or `sat,sun`
-  (the syntax of the weekday rules in the [calendar file](dates.md)), always as one text. Without it
-  a range applies to every day. In a one-line map (`{...}`) a comma ends a value, so a list of
-  weekdays needs quotes: `{apply_to: "sat,sun"}`. Without them `sun` would be an
-  annotation without a value, which is an error.
-- **Anything else** (`fasting`, `note`, ...) is data, and is kept as JSON in `EntryDay::data`:
-  maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked here; what it means is for the output that uses it. An
-  annotation needs a value.
+  the dates in the chosen calendar, so after the shift of `--old`. It is one text: a range of
+  weekdays such as `mon..fri` (it may wrap: `sat..mon`) or a list such as `wed,fri`, lowercase and
+  not mixed. Without it a range applies to every day. In a one-line map (`{...}`) a comma ends a
+  value, so a list needs quotes: `{apply_to: "sat,sun"}`. Without them `sun` would be an annotation
+  without a value, which is an error.
+- **`fasting`** is the fasting rule of the days, for example `no_meat`. The fasting backend shows the
+  days that have one (see [Templates](templates.md#the-fasting-backend)); it is not checked here.
+- **Anything else** (`note`, ...) is data, and is kept as JSON in `EntryDay::data`:
+  maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked
+  here; what it means is for the output that uses it. An annotation needs a value.
 
-An invalid file is an error with the file and line, like an invalid calendar file, also if its
+An invalid file is an error with the file and line, like an invalid project file, also if its
 entries are ignored because of their `lang`.
 
 ## From C++
 
-`load_entry_file()` and `load_entries()` (`src/entry.h`) read a file and a directory into `Entry`s
-with the `name`, `type`, `lang`, `description`, `days` and the `file`. An item of `days` (`EntryDay`) has a `Day`, an optional `end` for a range, a `title`, the weekdays it `apply_to` and the other annotations as `data`.
-`load_entries()` takes the language to select as an optional second argument, compared exactly
+`load_entry_file()`, `load_entries()` and `load_entry_paths()` (`src/entry.h`) read a file, a directory
+and a list of files and directories into `Entry`s with the `name`, `type`, `lang`, `description`,
+`days` and the `file`. An item of `days` (`EntryDay`) has a `Day`, an optional `end` for a range, a
+`title`, the weekdays it `apply_to` and the other annotations as `data`. `load_entries()` and
+`load_entry_paths()` take the language to select as an optional second argument, compared exactly
 (`de_de` is not `de_DE`). They throw `std::invalid_argument` for an invalid file and
 `ConfigFileError` for one that cannot be read.
 

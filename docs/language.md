@@ -1,8 +1,8 @@
 # Languages
 
 Month and weekday names and the texts of the templates (table headings and the like) come from a
-language file. The calendar file itself is not translated: names and other data in it are printed as
-written.
+language file. Entries are not translated: an entry has the language it is written in, and the
+entries of another language can be left out with its `lang`, see [Entries](entries.md).
 
 ## Choosing a language
 
@@ -10,7 +10,7 @@ The language is the `language` option of the [configuration](configuration.md), 
 `--lang=<language>` overrides it:
 
 ```bash
-byzantine-cal --year=2026 --lang=de_DE calendar.yml
+byzantine-cal --year=2026 --lang=de_DE project.yaml
 ```
 
 The value is not checked and the environment (`LANG`, `LC_ALL`, ...) is not looked at. A language
@@ -30,7 +30,8 @@ weekdays: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
 ui:
   date: Date
   weekday: Weekday
-  data: Data
+  fasting: Fasting
+  reason: Reason
   pascha: Pascha
 ```
 
@@ -38,7 +39,7 @@ ui:
 |---|---|
 | `months` | Exactly 12 names, January first. |
 | `weekdays` | Exactly 7 names, Monday first. |
-| `ui` | Texts for the templates, available there as `ui.date` and so on. The shipped Markdown template uses `date`, `weekday`, `data` and `pascha`. |
+| `ui` | Texts for the templates, available there as `ui.date` and so on. The shipped templates use `date`, `weekday`, `fasting`, `reason` and `pascha`. |
 | `fallback` | The name of another language file, see below. |
 
 Names must not be blank. Unknown keys and files with several YAML documents are errors.

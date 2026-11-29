@@ -31,8 +31,6 @@ struct OutputSpec {
 
 class ByzantineCalConfig {
  public:
-  static std::filesystem::path find_file(const std::optional<std::string>& path_from_cli);
-
   explicit ByzantineCalConfig(const std::filesystem::path& file);
 
   const std::filesystem::path& file() const { return file_; }

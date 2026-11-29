@@ -16,7 +16,7 @@ find_package(nlohmann_json REQUIRED)
 find_package(inja REQUIRED)
 
 add_library(bcal STATIC src/day.cpp src/pascha.cpp
-            src/year_calendar.cpp src/calendar_loader.cpp
+            src/year_calendar.cpp src/backend.cpp
             src/template_backend.cpp src/byzantine_cal_config.cpp
             src/language.cpp src/entry.cpp)
 target_include_directories(bcal PUBLIC src)
@@ -54,85 +54,84 @@ if(BUILD_TESTING)
       set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${ARGN})
     endif()
   endfunction()
-  function(bcal_expect name file code regex)
-    bcal_expect_args(${name} ${CMAKE_CURRENT_SOURCE_DIR}/tests/${file} ${code} "${regex}")
-  endfunction()
 
-  file(GLOB valid_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/valid/*.yml)
-  foreach(f ${valid_files})
-    get_filename_component(n ${f} NAME_WE)
-    bcal_expect(valid_${n} valid/${n}.yml 0 "OK")
-  endforeach()
-
-  bcal_expect(invalid_bad_day invalid/bad_day.yml 1 "day 31 does not exist")
-  bcal_expect(invalid_old_syntax invalid/old_syntax.yml 1 "expected DD.MM")
-  bcal_expect(invalid_bad_range_end invalid/bad_range_end.yml 1 "does not exist")
-  bcal_expect(invalid_range_no_rules invalid/range_no_rules.yml 1 "needs weekday rules")
-  bcal_expect(invalid_empty_range invalid/empty_range.yml 1 "no weekday rules")
-  bcal_expect(invalid_bad_weekday invalid/bad_weekday.yml 1 "unknown weekday")
-  bcal_expect(invalid_bad_rule invalid/bad_rule.yml 1 "unknown rule")
-  bcal_expect(invalid_mixed_weekday invalid/mixed_weekday.yml 1 "invalid weekday range")
-  bcal_expect(invalid_upper_weekday invalid/upper_weekday.yml 1 "lowercase")
-  bcal_expect(invalid_empty_name invalid/empty_name.yml 1 "empty name")
-  bcal_expect(invalid_null_name invalid/null_name.yml 1 "non-empty text")
-  bcal_expect(invalid_pascha_backwards invalid/pascha_backwards.yml 1 "ends before it starts")
-  bcal_expect(invalid_empty_file invalid/empty_file.yml 1 "file is empty")
-  bcal_expect(invalid_multi_doc invalid/multi_doc.yml 1 "single YAML document")
-  bcal_expect(invalid_not_a_list invalid/not_a_list.yml 1 "must be a list")
-  bcal_expect(invalid_yaml_syntax invalid/yaml_syntax.yml 1 "YAML syntax error")
-  bcal_expect(error_missing_file invalid/nope.yml 2 "cannot read")
-  bcal_expect(error_directory invalid 2 "cannot read")
-  set(NATIVITY ${CMAKE_CURRENT_SOURCE_DIR}/tests/year/nativity.yml)
+  # The project files of tests/config, with the entries of tests/project. 7 January is a Wednesday
+  # and 19 January a Monday in 2026, and with --old the entries on 25.12. and 06.01. are on them.
   set(CFG ${CMAKE_CURRENT_SOURCE_DIR}/tests/config)
-  bcal_expect_args(year_old "--year=2026|--old|-C|${CFG}/bcal.yaml|${NATIVITY}" 0 "2026-01-07.+Nativity")
-  bcal_expect_args(year_data "--year=2026|-C|${CFG}/bcal.yaml|${NATIVITY}" 0 "2026-11-16.+note: fast")
-  bcal_expect_args(year_markdown "--year=2026|-C|${CFG}/bcal.yaml|${NATIVITY}" 0 "# 2026.+Pascha: 2026-04-12.+## April.+2026-04-12 \\| Sunday")
-  bcal_expect_args(format_ics "--year=2026|--old|--format=ics|-C|${CFG}/bcal.yaml|${NATIVITY}" 0 "BEGIN:VCALENDAR.+DTSTART;VALUE=DATE:20260107.+SUMMARY:.name: Nativity\\\\, rule")
-  bcal_expect_args(format_html "--year=2026|--old|--format=html|-C|${CFG}/bcal.yaml|${NATIVITY}" 0 "<h2>January</h2>.+<td>2026-01-07</td><td>Wednesday</td><td>.name: Nativity")
-  bcal_expect_args(verbose_and_quiet "-v|-q|${NATIVITY}" 3 "cannot be used together")
-  bcal_expect_args(format_unknown_without_year "--format=pdf|${NATIVITY}" 3 "need --year")
-  bcal_expect_args(format_markdown "--year=2026|--format=markdown|-C|${CFG}/bcal.yaml|${NATIVITY}" 0 "# 2026")
-  bcal_expect_args(format_unknown "--year=2026|--format=pdf|${NATIVITY}" 3 "format must be markdown, html or ics")
-  bcal_expect_args(format_without_year "--format=ics|${NATIVITY}" 3 "need --year")
-  bcal_expect_args(year_markdown_escaped "--year=2026|-C|${CFG}/bcal.yaml|${CMAKE_CURRENT_SOURCE_DIR}/tests/year/special.yml" 0
-                   "Theophany\\\\_Feast.+has \\\\`tick\\\\` \\\\\\| pipe")
-  # Languages. 7 January 2026 is a Wednesday: with --old the Nativity fast ends on it.
-  # The configuration says en_US; --lang=<name> uses the file <name>.yaml in a lang_dir.
-  set(OLD "--year=2026|--old|-C|${CFG}/bcal.yaml")
-  bcal_expect_args(lang_english "${OLD}|${NATIVITY}" 0 "Pascha: 2026-04-12.+## January.+\\| Date \\| Weekday \\| Data \\|.+2026-01-07 \\| Wednesday")
-  bcal_expect_args(lang_german "${OLD}|--lang=de_DE|${NATIVITY}" 0 "Pascha: 2026-04-12.+## Januar.+\\| Datum \\| Wochentag \\| Daten \\|.+2026-01-07 \\| Mittwoch")
-  bcal_expect_args(lang_fallback "${OLD}|--lang=de_AT|${NATIVITY}" 0 "## J.+nner.+Mittwoch")   # months of de_AT, the rest of de_DE
-  bcal_expect_args(lang_any_name "--year=2026|--old|-C|${CFG}/custom.yaml|--lang=foo_BAR|${NATIVITY}" 0 "Paschax:.+## Janx.+Wex")
-  bcal_expect_args(lang_from_config "--year=2026|--old|-C|${CFG}/german.yaml|${NATIVITY}" 0 "## Januar.+Mittwoch")
-  bcal_expect_args(lang_option_beats_config "--year=2026|--old|-C|${CFG}/german.yaml|--lang=en_US|${NATIVITY}" 0 "## January.+Wednesday")
-  bcal_expect_args(lang_without_year "--lang=de_DE|${NATIVITY}" 3 "need --year")
-  bcal_expect_args(lang_unknown "${OLD}|--lang=fr_FR|${NATIVITY}" 2 "cannot find the language file fr_FR.yaml in the lang_dir of ")
-  bcal_expect_args(lang_not_set "--year=2026|--old|-C|${CFG}/no-language.yaml|${NATIVITY}" 1 "no language: set language: in the configuration or use --lang")
-  bcal_expect_args(lang_dirs_missing "--year=2026|--old|-C|${CFG}/no-lang.yaml|${NATIVITY}" 2 "cannot find the language file en_US.yaml.+it lists no directory")
+  set(OUT ${CMAKE_CURRENT_BINARY_DIR}/out)
+  # Generates into ${OUT}/<name>. The exit code and a regex on the log are checked, and the regex
+  # on a file that was written, when there is one.
+  function(bcal_generate name args code regex)
+    set(files "")
+    if(ARGC GREATER 5)
+      set(files "-DOUT_FILE=${OUT}/${name}/${ARGV4}" "-DOUT_REGEX=${ARGV5}")
+    endif()
+    if(ARGC GREATER 6)
+      list(APPEND files "-DOUT_ABSENT=${ARGV6}")
+    endif()
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal> "-DARGS=${args}|-o|${OUT}/${name}"
+                     -DCODE=${code} "-DREGEX=${regex}" ${files} -P ${RUNNER})
+  endfunction()
+  set(OLD "--year=2026|--old")
+  bcal_expect_args(check_only "${CFG}/bcal.yaml" 0 "bcal.yaml: OK .5 entries")
+  bcal_expect_args(check_invalid_entry "${CFG}/bad-entry.yaml" 1 "bad.yaml:2: invalid date")
+  bcal_expect_args(check_missing_entries "${CFG}/missing-entries.yaml" 2 "cannot read")
+  bcal_expect_args(project_missing "${CFG}/nope.yaml" 2 "cannot read configuration file")
+  bcal_expect_args(project_invalid "${CFG}/invalid.yaml" 1 "invalid.yaml:1: template_dir must be a list")
+  bcal_generate(gen_fasting "${OLD}|${CFG}/bcal.yaml" 0 "wrote .*fasting.html" fasting.html
+                "<tr><td>2026-01-07</td><td>Wednesday</td><td>no_fish</td><td>Nativity</td></tr>.+<td>2026-02-23</td><td>Monday</td><td>no_meat</td><td>Fasting rules</td>")
+  bcal_generate(gen_events_md "${OLD}|${CFG}/bcal.yaml" 0 "" events.md
+                "## January.+### 2026-01-19, Monday.+#### Theophany.+The \\*baptism\\* of the Lord.")
+  bcal_generate(gen_events_ics "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics
+                "DTSTART;VALUE=DATE:20260119.+SUMMARY:Theophany.+DESCRIPTION:The \\*baptism")
+  bcal_generate(gen_not_old "--year=2026|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-06, Tuesday.+#### Theophany")
+  # Languages: the project says en_US, --lang=<name> uses the file <name>.yaml in a lang_dir.
+  bcal_generate(lang_english "${OLD}|${CFG}/bcal.yaml" 0 "" events.md "Pascha: 2026-04-12.+## January.+Monday.+Nicholas ..en" "Nikolaus")
+  bcal_generate(lang_german "${OLD}|--lang=de_DE|${CFG}/bcal.yaml" 0 "" events.md "Pascha: 2026-04-12.+## Januar.+### 2026-01-19, Montag.+Nikolaus ..de" "Nicholas ..en")
+  bcal_generate(lang_german_fasting "${OLD}|--lang=de_DE|${CFG}/bcal.yaml" 0 "" fasting.html "<th>Datum</th><th>Wochentag</th><th>Fasten</th><th>Anlass</th>")
+  bcal_generate(lang_german_name "${OLD}|--lang=de_DE|${CFG}/bcal.yaml" 0 "" events-2026.de_DE.ics "SUMMARY:Nikolaus")
+  bcal_generate(lang_fallback "${OLD}|--lang=de_AT|${CFG}/bcal.yaml" 0 "" events.md "## J.+nner.+Montag")   # months of de_AT, the rest of de_DE
+  bcal_generate(lang_any_name "${OLD}|--lang=foo_BAR|${CFG}/custom.yaml" 0 "" events.md "Paschax:.+## Janx.+Mox")
+  bcal_generate(lang_from_project "${OLD}|${CFG}/german.yaml" 0 "" events.md "## Januar.+Montag")
+  bcal_generate(lang_option_beats_project "${OLD}|--lang=en_US|${CFG}/german.yaml" 0 "" events.md "## January.+Monday")
+  bcal_expect_args(lang_without_year "--lang=de_DE|${CFG}/bcal.yaml" 3 "need --year")
+  bcal_expect_args(lang_unknown "${OLD}|--lang=fr_FR|${CFG}/bcal.yaml" 2 "cannot find the language file fr_FR.yaml in the lang_dir of ")
+  bcal_expect_args(lang_not_set "${OLD}|${CFG}/no-language.yaml" 1 "no language: set language: in the project file or use --lang")
+  bcal_expect_args(lang_dirs_missing "${OLD}|${CFG}/no-lang.yaml" 2 "cannot find the language file en_US.yaml.+it lists no directory")
   # en_US.yaml falls back to de_XX which falls back to en_US: read only once, with a warning
-  bcal_expect_args(lang_circular_fallback "--year=2026|--old|-C|${CFG}/circular.yaml|${NATIVITY}" 0 "## January.+already read")
-  bcal_expect_args(lang_file_invalid "--year=2026|--old|-C|${CFG}/bad-lang.yaml|${NATIVITY}" 1 "en_US.yaml:1: months must be a list of 12 names")
-  # The configuration file: bcal.yaml in the working directory, -C wins over it.
-  bcal_expect_args(config_in_working_dir "--year=2026|${NATIVITY}" 0 "cwd template 2026" ${CFG}/cwd)
-  bcal_expect_args(config_option_wins "--year=2026|-C|${CFG}/no-template.yaml|${NATIVITY}" 2
-                   "cannot find the template markdown.inja in the template_dir of ${CFG}/no-template.yaml" ${CFG}/cwd)
-  bcal_expect_args(config_none "--year=2026|${NATIVITY}" 2 "no configuration file found: use -C or put bcal.yaml" ${CMAKE_CURRENT_SOURCE_DIR}/tests/year)
-  bcal_expect_args(config_missing "--year=2026|-C|${CFG}/nope.yaml|${NATIVITY}" 2 "cannot read configuration file")
-  bcal_expect_args(config_invalid "--year=2026|-C|${CFG}/invalid.yaml|${NATIVITY}" 1 "invalid.yaml:1: template_dir must be a list")
-  bcal_expect_args(config_without_year "-C|${CFG}/bcal.yaml|${NATIVITY}" 3 "need --year")
-  add_test(NAME output_file
-           COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal>
-                   "-DARGS=--year=2026|-C|${CFG}/bcal.yaml|--output=${CMAKE_CURRENT_BINARY_DIR}/out.md|${NATIVITY}"
-                   -DCODE=0 "-DOUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/out.md"
-                   "-DOUT_REGEX=# 2026.+Nativity" -P ${RUNNER})
-  if(EXISTS /dev/full)   # every write fails: must be reported, also when only flushing
-    bcal_expect_args(output_file_write_fails "--year=2026|-C|${CFG}/bcal.yaml|--output=/dev/full|${NATIVITY}" 2 "cannot write /dev/full")
-  endif()
-  bcal_expect_args(output_file_unwritable "--year=2026|-C|${CFG}/bcal.yaml|--output=${CMAKE_CURRENT_BINARY_DIR}/no/such/dir/out.md|${NATIVITY}" 2 "cannot write")
-  bcal_expect_args(year_not_a_number "--year=abc|${NATIVITY}" 3 "whole number")
-  bcal_expect_args(year_out_of_range "--year=0|${NATIVITY}" 3 "1..9999")
-  bcal_expect_args(old_without_year "--old|${NATIVITY}" 3 "need --year")
-  bcal_expect_args(year_invalid_file "--year=2026|${CMAKE_CURRENT_SOURCE_DIR}/tests/invalid/bad_day.yml" 1 "does not exist")
+  bcal_generate(lang_circular_fallback "${OLD}|${CFG}/circular.yaml" 0 "already read" events.md "## January")
+  bcal_expect_args(lang_file_invalid "${OLD}|${CFG}/bad-lang.yaml" 1 "en_US.yaml:1: months must be a list of 12 names")
+  # The outputs of the project
+  bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use fasting or events.")
+  bcal_expect_args(output_unsupported_format "${OLD}|${CFG}/bad-format.yaml" 1 "the backend fasting does not support the format md")
+  bcal_expect_args(output_none "${OLD}|${CFG}/no-outputs.yaml" 1 "no outputs to generate")
+  bcal_expect_args(output_clash "${OLD}|-o|${OUT}/clash|${CFG}/clash.yaml" 1 "two outputs are written to same.md")
+  bcal_expect_args(output_unknown_name "${OLD}|${CFG}/bad-name.yaml" 1 "unknown name after \\$ in x-\\$nope.md")
+  bcal_expect_args(output_no_template "${OLD}|${CFG}/no-template.yaml" 2 "cannot find the template events.md.inja in the template_dir of ${CFG}/no-template.yaml")
+  bcal_expect_args(output_absolute "${OLD}|-o|${OUT}/abs|${CFG}/escape-absolute.yaml" 1 "must be a file name inside the output directory")
+  bcal_expect_args(output_dotdot "${OLD}|-o|${OUT}/dotdot|${CFG}/escape-dotdot.yaml" 1 "must be inside the output directory")
+  bcal_generate(output_subdirectory "${OLD}|--lang=de_DE|${CFG}/nested.yaml" 0 "" sub/dir/de_DE.md "## Januar")
+  # Checking only (without --year) finds what does not need the year, but not templates and languages
+  bcal_expect_args(check_unknown_backend "${CFG}/bad-backend.yaml" 1 "unknown backend")
+  bcal_expect_args(check_unsupported_format "${CFG}/bad-format.yaml" 1 "does not support the format md")
+  bcal_expect_args(check_output_clash "${CFG}/clash.yaml" 1 "two outputs are written to same.md")
+  bcal_expect_args(check_output_varies "${CFG}/varies.yaml" 0 "OK")   # a-$year.md and a-2000.md only clash for 2000
+  bcal_expect_args(check_output_name "${CFG}/bad-name.yaml" 1 "unknown name after")
+  bcal_expect_args(check_output_absolute "${CFG}/escape-absolute.yaml" 1 "must be a file name inside the output directory")
+  bcal_expect_args(check_no_template "${CFG}/no-template.yaml" 0 "OK")
+  bcal_expect_args(output_dir_unwritable "${OLD}|-o|/dev/null/x|${CFG}/bcal.yaml" 2 "cannot write /dev/null/x/")
+  # Without -o the files go to the working directory
+  file(MAKE_DIRECTORY ${OUT}/cwd)
+  add_test(NAME output_dir_default
+           COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal> "-DARGS=${OLD}|${CFG}/bcal.yaml" -DCODE=0
+                   "-DOUT_FILE=${OUT}/cwd/fasting.html" "-DOUT_REGEX=<h1>2026</h1>" -P ${RUNNER})
+  set_tests_properties(output_dir_default PROPERTIES WORKING_DIRECTORY ${OUT}/cwd)
+  bcal_expect_args(year_not_a_number "--year=abc|${CFG}/bcal.yaml" 3 "whole number")
+  bcal_expect_args(year_out_of_range "--year=0|${CFG}/bcal.yaml" 3 "1..9999")
+  bcal_expect_args(old_without_year "--old|${CFG}/bcal.yaml" 3 "need --year")
+  bcal_expect_args(output_dir_without_year "-o|x|${CFG}/bcal.yaml" 3 "need --year")
+  bcal_expect_args(verbose_and_quiet "-v|-q|${CFG}/bcal.yaml" 3 "cannot be used together")
   add_test(NAME error_usage COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal>
            -DCODE=3 -P ${RUNNER})
 endif()

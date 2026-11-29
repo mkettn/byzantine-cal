@@ -13,7 +13,7 @@
 #include <spdlog/spdlog.h>
 
 #include "byzantine_cal_config.h"
-#include "calendar_loader.h"
+#include "backend.h"
 #include "year_calendar.h"
 #include "entry.h"
 
@@ -27,30 +27,10 @@ static int failures = 0;
   } while (0)
 
 static bool day_ok(const std::string& s) { return bcal::parse_day(s).day.has_value(); }
-static bool yaml_ok(const std::string& s) {
-  try {
-    bcal::load_year_calendar(YAML::Load(s), 2000);
-    return true;
-  } catch (const std::invalid_argument&) {
-    return false;
-  }
-}
-
 using namespace std::chrono;
 
 static bool is_pascha(int y, unsigned m, unsigned d) {
   return bcal::orthodox_pascha(y) == year{y} / month{m} / day{d};
-}
-static std::string data_at(const bcal::YearCalendar& c, unsigned m, unsigned d) {
-  return c.at(m, d).data.value_or("-");
-}
-static bcal::YearCalendar cal(const std::string& yaml, int y, int off = 0) {
-  return bcal::load_year_calendar(YAML::Load(yaml), y, off);
-}
-static int hits(const bcal::YearCalendar& c) {
-  int n = 0;
-  for (const auto& d : c) n += d.has_rule();
-  return n;
 }
 template <class E, class F>
 static bool throws(F f) {
@@ -75,6 +55,14 @@ struct Sandbox {
   }
 };
 static bcal::Entry load_one(const std::filesystem::path& file) { return bcal::load_entry_file(file).at(0); }
+static bcal::Entry make_entry(const char* name, const char* type, std::vector<bcal::EntryDay> days, const char* description = "") {
+  bcal::Entry e;
+  e.name = name;
+  e.type = type;
+  e.description = description;
+  e.days = std::move(days);
+  return e;
+}
 static bcal::Day D(const char* s) { return *bcal::parse_day(s).day; }
 // A language from the language files of the sources.
 static bcal::Language lang(const char* name = "en_US") {
@@ -98,37 +86,6 @@ int main() {
   auto d = bcal::parse_day("p-7w<wed");
   CHECK(d.day && d.day->offset_days == -49 && d.day->prev_weekday == 2);
 
-  CHECK(yaml_ok("- \"25.12\": Nativity\n- 06.01: Theophany\n"));
-  CHECK(yaml_ok("- \"25.12\": {name: X, rule: no_fish}\n"));
-  CHECK(yaml_ok("- \"01.02..14.02\":\n    mon..fri: no_meat\n    sat,sun: no_dairy\n"));
-  CHECK(yaml_ok("- \"p-49d..p\":\n    mon..sun: no_oil\n"));
-  CHECK(yaml_ok("- \"15.12..05.01\":\n    wed: no_oil\n"));  // wraps year end
-
-  CHECK(!yaml_ok("foo: bar\n"));
-  {
-    std::string msg;
-    try { bcal::load_year_calendar(YAML::Load("- \"01.01\": A\n- \"31.04\": B\n"), 2026, 0, "cal.yml"); }
-    catch (const std::invalid_argument& e) { msg = e.what(); }
-    CHECK(msg.find("cal.yml:2: invalid date") == 0);
-    try { bcal::load_year_calendar(YAML::Load("- \"31.04\": B\n"), 2026); }
-    catch (const std::invalid_argument& e) { msg = e.what(); }
-    CHECK(msg.find("line 1: invalid date") == 0);
-  }
-  CHECK(!yaml_ok("- \"31.04\": Bad\n"));
-  CHECK(!yaml_ok("- \"01.01..32.01\":\n    mon: no_oil\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01..03.01\":\n    mon: no_oil\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01\": no_oil\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01\":\n    funday: no_oil\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01\":\n    mon: no_pizza\n"));
-  CHECK(!yaml_ok("- \"25.12\": {rule: no_fish}\n"));
-  CHECK(yaml_ok("- \"25.12\": {name: X, rule: no_fish, anything: [1, {a: b}]}\n"));
-  CHECK(yaml_ok("- \"01.01..02.01\":\n    mon: {rule: no_oil, note: x}\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01\":\n    mon: {note: x}\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01\":\n    mon: {rule: bogus}\n"));
-  CHECK(!yaml_ok("- \"01.01..02.01\":\n    mon: {rule: no_meat, rule: bogus}\n"));
-  CHECK(!yaml_ok("- \"25.12\": {name: X, rule: no_meat, rule: bogus}\n"));
-
-
   // --- Orthodox Pascha (Gregorian dates)
   const int pascha[][3] = {{2000, 4, 30}, {2012, 4, 15}, {2019, 4, 28}, {2023, 4, 16}, {2024, 5, 5},
                            {2025, 4, 20}, {2026, 4, 12}, {2027, 5, 2},  {2028, 4, 16}};
@@ -138,152 +95,29 @@ int main() {
 
   // --- YearCalendar: size, iteration, queries
   {
-    auto c = cal("[]", 2028);                  // leap year
-    CHECK(c.size() == 366 && c.year() == 2028 && cal("[]", 2027).size() == 365);
+    bcal::YearCalendar c(2028);                // leap year
+    CHECK(c.size() == 366 && c.year() == 2028 && c.offset_days() == 0 && bcal::YearCalendar(2027).size() == 365);
+    CHECK(c.pascha() == year{2028} / April / 16 && bcal::YearCalendar(2026, 13).offset_days() == 13);
     CHECK(c.begin()->date == year{2028} / January / 1);
     CHECK((c.end() - 1)->date == year{2028} / December / 31);
     CHECK(c.at(2, 29).date == year{2028} / February / 29);
-    CHECK(c.at(year{2028} / March / 1).weekday() == Wednesday && hits(c) == 0);
+    CHECK(c.at(year{2028} / March / 1).weekday() == Wednesday && c.at(3, 1).entries.empty());
     // invalid values are rejected, not truncated (257 would wrap to 1)
     const unsigned bad[][2] = {{1, 257}, {257, 1}, {0, 0}, {13, 1}, {4, 31}};
     for (const auto& b : bad) CHECK(throws<std::out_of_range>([&] { c.at(b[0], b[1]); }));
     CHECK(throws<std::out_of_range>([&] { c.at(year{2029} / January / 1); }));
-    CHECK(throws<std::out_of_range>([] { cal("[]", 2027).at(2, 29); }));
+    CHECK(throws<std::out_of_range>([] { bcal::YearCalendar(2027).at(2, 29); }));
+    for (int bad_year : {0, 10000}) CHECK(throws<std::invalid_argument>([&] { bcal::YearCalendar{bad_year}; }));
+    for (int ok : {1, 2012, 2100, 9999}) CHECK(!throws<std::invalid_argument>([&] { bcal::YearCalendar{ok}; }));
   }
 
-  // --- data: the rule's YAML as a single line, arbitrary fields included
+  // --- templates
   {
-    auto c = cal("- \"25.12\": {name: Nativity, rule: no_fish, note: \"x y\", tags: [a, b]}\n"
-                 "- \"06.01\": Theophany\n"
-                 "- \"01.02..04.02\":\n    mon..sun: no_meat\n    wed: {rule: no_oil, level: 2}\n", 2026);
-    CHECK(data_at(c, 12, 25) == "{name: Nativity, rule: no_fish, note: x y, tags: [a, b]}");
-    CHECK(data_at(c, 1, 6) == "Theophany");
-    CHECK(data_at(c, 2, 1) == "no_meat");
-    CHECK(data_at(c, 2, 4) == "{rule: no_oil, level: 2}");   // Wednesday: the later key wins
-    CHECK(data_at(c, 2, 5) == "-" && data_at(c, 1, 31) == "-");
-  }
-
-  // --- offset: shifts the fixed dates, also across year boundaries
-  {
-    const char* y = "- \"12.12\": Old\n- \"25.12\": New\n";
-    auto c0 = cal(y, 2026), c13 = cal(y, 2026, 13), cm = cal(y, 2026, -13);
-    CHECK(data_at(c0, 12, 25) == "New" && data_at(c0, 1, 7) == "-");
-    // Queries are Gregorian: with 13 the rule written for 12.12. is found on
-    // 25.12. and the one written for 25.12. on 7.1. (25.12.2025 + 13)
-    CHECK(data_at(c13, 12, 25) == "Old" && data_at(c13, 1, 7) == "New" && data_at(c13, 1, 6) == "-");
-    CHECK(hits(c13) == 2);                     // 25.12.2026 + 13 is in 2027
-    CHECK(data_at(cm, 11, 29) == "Old" && data_at(cm, 12, 12) == "New" && hits(cm) == 2);
-    CHECK(data_at(cal("- \"05.01\": X\n", 2026, -10), 12, 26) == "X");   // next year's date
-    CHECK(data_at(cal("- \"28.02\": X\n", 2026, 1), 3, 1) == "X");
-    CHECK(data_at(cal("- \"25.12\": N\n", 1, 13), 1, 7) == "N");         // any year
-    CHECK(data_at(cal("- \"05.01\": X\n", 9999, -10), 12, 26) == "X");
-    CHECK(data_at(cal("- \"25.12\": N\n- \"p\": P\n", 2012, 13), 4, 15) == "P");
-  }
-
-  // --- leap day
-  {
-    const char* l = "- \"29.02\": Leap\n";
-    CHECK(data_at(cal(l, 2028), 2, 29) == "Leap" && hits(cal(l, 2027)) == 0);
-    auto shifted = cal(l, 2028, 13);           // 29.02.2028 + 13 = 13.03.
-    CHECK(data_at(shifted, 3, 13) == "Leap" && data_at(shifted, 2, 29) == "-");
-    CHECK(hits(cal(l, 2027, 13)) == 0);
-  }
-
-  // --- Pascha-relative dates: of this year only, not shifted by the offset
-  {
-    const char* y = "- \"p\": Pascha\n- \"p+39\": Ascension\n- \"p-7w<wed\": W\n"
-                    "- \"p+300d\": out\n- \"p-300d\": out\n";
-    for (int off : {0, 13, -20}) {
-      auto c = cal(y, 2028, off);
-      CHECK(data_at(c, 4, 16) == "Pascha" && data_at(c, 5, 25) == "Ascension");
-      CHECK(data_at(c, 2, 23) == "W");          // 27.2. is a Sunday; previous Wednesday
-      CHECK(hits(c) == 3);                     // the last two fall outside the year
-    }
-  }
-
-  // --- ranges: weekdays, crossing New Year, offset, later wins
-  {
-    auto c = cal("- \"01.03..14.03\":\n    wed,fri: no_oil\n", 2026);
-    CHECK(data_at(c, 3, 4) == "no_oil" && data_at(c, 3, 6) == "no_oil");
-    CHECK(data_at(c, 3, 5) == "-" && data_at(c, 3, 15) == "-");
-
-    auto w = cal("- \"15.12..05.01\":\n    mon..sun: no_meat\n", 2026);
-    CHECK(data_at(w, 1, 1) == "no_meat" && data_at(w, 1, 5) == "no_meat");
-    CHECK(data_at(w, 1, 6) == "-" && data_at(w, 12, 14) == "-");
-    CHECK(data_at(w, 12, 15) == "no_meat" && data_at(w, 12, 31) == "no_meat");
-
-    // 15.11-24.12 shifted by 13 days: 28.11-06.01
-    auto f = cal("- \"15.11..24.12\":\n    mon..sun: no_fish\n", 2026, 13);
-    CHECK(data_at(f, 1, 6) == "no_fish" && data_at(f, 1, 7) == "-");
-    CHECK(data_at(f, 11, 27) == "-" && data_at(f, 11, 28) == "no_fish");
-
-    // weekdays are those of the shifted date (14.-20.3.)
-    auto s = cal("- \"01.03..07.03\":\n    sun: no_oil\n", 2026, 13);
-    CHECK(data_at(s, 3, 15) == "no_oil" && data_at(s, 3, 8) == "-");
-
-    auto p = cal("- \"p..p+6d\":\n    mon..sun: no_fast\n", 2028);
-    CHECK(data_at(p, 4, 16) == "no_fast" && data_at(p, 4, 22) == "no_fast");
-    CHECK(data_at(p, 4, 23) == "-" && data_at(p, 4, 15) == "-");
-
-    // later entries / later weekday keys win (2.3.2026 is a Monday)
-    auto l = cal("- \"01.03\": A\n- \"01.03\": B\n"
-                 "- \"02.03..03.03\":\n    mon..sun: no_meat\n    mon: no_dairy\n"
-                 "- \"03.03\": E\n", 2026);
-    CHECK(data_at(l, 3, 1) == "B" && data_at(l, 3, 2) == "no_dairy" && data_at(l, 3, 3) == "E");
-  }
-
-  // --- the API without YAML
-  {
-    bcal::YearCalendar c(2026, 13);
-    CHECK(c.year() == 2026 && c.offset_days() == 13 && c.pascha() == year{2026} / April / 12);
-    c.add_day(D("25.12"), "nativity");
-    c.add_day(D("p"), "pascha");
-    CHECK(data_at(c, 1, 7) == "nativity" && data_at(c, 12, 25) == "-" && data_at(c, 4, 12) == "pascha");
-
-    c.add_range(D("01.03"), D("07.03"), {5, 6}, "weekend");     // 14.-20.3.: sat, sun
-    CHECK(data_at(c, 3, 14) == "weekend" && data_at(c, 3, 15) == "weekend");
-    CHECK(data_at(c, 3, 13) == "-" && data_at(c, 3, 16) == "-");
-    c.add_range(D("01.03"), D("03.03"), bcal::all_weekdays(), "all");   // later calls win
-    c.add_range(D("02.03"), D("02.03"), {}, "none");                    // empty filter: nothing
-    CHECK(data_at(c, 3, 14) == "all" && data_at(c, 3, 15) == "all");
-    c.add_day(D("02.03"), "line1: a\nline2: \"b\"");                    // data is kept verbatim
-    CHECK(data_at(c, 3, 15) == "line1: a\nline2: \"b\"");
-
-    // a range with a bound that does not exist is ignored as a whole
-    bcal::YearCalendar n(2027), l(2028);
-    n.add_range(D("25.02"), D("29.02"), bcal::all_weekdays(), "r");
-    n.add_range(D("29.02"), D("02.03"), bcal::all_weekdays(), "s");
-    l.add_range(D("27.02"), D("01.03"), bcal::all_weekdays(), "r");
-    CHECK(hits(n) == 0 && data_at(l, 2, 29) == "r" && data_at(l, 3, 1) == "r");
-  }
-
-  // --- template backend
-  {
-    bcal::YearCalendar c(2026, 13);
-    c.add_day(D("25.12"), "Nativity");
-    c.add_range(D("p"), D("p+1d"), bcal::all_weekdays(), "a|b");
-    auto j = bcal::calendar_to_json(c, lang());
-    CHECK(j["year"] == 2026 && j["offset_days"] == 13 && j["pascha"] == "2026-04-12");
-    CHECK(j["days"].size() == 365 && j["months"].size() == 12);
-    CHECK(j["months"][0]["name"] == "January" && j["months"][0]["rule_count"] == 1);
-    CHECK(j["months"][3]["rule_count"] == 2 && j["months"][1]["rule_count"] == 0);
-    CHECK(j["months"][0]["days"].size() == 31 && j["months"][1]["days"].size() == 28);
-    const auto& d = j["months"][0]["days"][6];          // 7 January 2026 (25.12.2025 + 13)
-    CHECK(d["date"] == "2026-01-07" && d["day"] == 7 && d["month"] == 1 && d["year"] == 2026);
-    CHECK(d["weekday"] == 3 && d["weekday_name"] == "Wednesday");
-    CHECK(d["has_rule"] == true && d["data"] == "Nativity");
-    CHECK(j["days"][0]["has_rule"] == false && j["days"][0]["data"] == "");
-
-    // the names and texts of the language
-    auto jd = bcal::calendar_to_json(c, lang("de_AT"));
-    CHECK(jd["months"][0]["name"] == "Jänner" && jd["months"][1]["name"] == "Februar");
-    CHECK(jd["months"][0]["days"][6]["weekday_name"] == "Mittwoch" && jd["ui"]["date"] == "Datum");
-    CHECK(j["ui"]["date"] == "Date" && j["ui"]["pascha"] == "Pascha");
-    auto render = [&](const char* t) { return bcal::render_template(c, lang(), t); };
-    CHECK(render("{{ year }}/{{ pascha }}") == "2026/2026-04-12");
+    auto render = [](const char* t, const nlohmann::json& model = {{"year", 2026}}) { return bcal::render_template(model, t); };
+    CHECK(render("{{ year }}") == "2026");
     CHECK(render("## {{ year }}") == "## 2026");                      // not an inja line statement
-    CHECK(render("{% for d in days %}\n{% if d.has_rule %}\n{{ d.date }}={{ d.data }};\n"
-                 "{% endif %}\n{% endfor %}\n") == "2026-01-07=Nativity;\n2026-04-12=a|b;\n2026-04-13=a|b;\n");
+    CHECK(render("{% for d in days %}\n{{ d }};\n{% endfor %}\n", {{"days", {1, 2}}}) == "1;\n2;\n");
+    CHECK(render("%% for d in days\n{{ d }};\n%% endfor\n", {{"days", {1, 2}}}) == "1;\n2;\n");
     CHECK(bcal::escape_markdown("a|b `c` *d* _e_ [f](g) <h> #i +j -k l. m! ~n &o \\p") ==
           "a\\|b \\`c\\` \\*d\\* \\_e\\_ \\[f\\]\\(g\\) \\<h\\> \\#i \\+j \\-k l\\. m\\! \\~n \\&o \\\\p");
     CHECK(bcal::escape_markdown("plain text 123") == "plain text 123");
@@ -297,37 +131,15 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ 1 / 0 }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown() }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
-  }
-
-  // --- backends read their template from a file
-  {
-    bcal::YearCalendar c(2026, 13);
-    c.add_day(D("25.12"), "Nativity|x");
-    auto test_tpl = [](const char* name) { return std::string(BCAL_TEST_TPL_DIR) + "/" + name; };
-    CHECK(bcal::TemplateBackend(test_tpl("list.txt.inja")).render(c, lang()) == "2026-01-07;3;Nativity|x\n");
-    const auto md = bcal::MarkdownBackend(std::string(BCAL_TPL_DIR) + "/" +
-                                          bcal::MarkdownBackend::kTemplateFile).render(c, lang());
-    CHECK(md.find("# 2026\n\nPascha: 2026-04-12\n\n## January\n") == 0);
-    CHECK(md.find("| 2026-01-07 | Wednesday | Nativity\\|x |\n") != std::string::npos);
-    CHECK(md.find("## February") == std::string::npos);            // no rules: no table
-    CHECK(throws<bcal::TemplateFileError>([&] { bcal::TemplateBackend(test_tpl("nope.inja")); }));
-    CHECK(throws<bcal::TemplateFileError>([&] { bcal::TemplateBackend(BCAL_TEST_TPL_DIR); }));   // a directory
-    CHECK(throws<bcal::TemplateFileError>([] { bcal::MarkdownBackend("/no/such/file.inja"); }));
+    // templates are read from files
+    const std::string list = std::string(BCAL_TEST_TPL_DIR) + "/list.txt.inja";
+    CHECK(bcal::read_template(list) == "{{ year }};{{ pascha }}\n");
+    CHECK(throws<bcal::TemplateFileError>([&] { bcal::read_template(std::string(BCAL_TEST_TPL_DIR) + "/nope.inja"); }));
+    CHECK(throws<bcal::TemplateFileError>([&] { bcal::read_template(BCAL_TEST_TPL_DIR); }));   // a directory
   }
 
   {
     CHECK(bcal::escape_html("a<b>&\"c\" 'd'\r\ne") == "a&lt;b&gt;&amp;&quot;c&quot; &#39;d&#39;<br>e" && bcal::escape_html("") == "");
-    bcal::YearCalendar c(2026, 13);
-    c.add_day(D("25.12"), "Nativity <b>&");
-    const auto html = bcal::HtmlBackend(std::string(BCAL_TPL_DIR) + "/" + bcal::HtmlBackend::kTemplateFile)
-                          .render(c, lang());
-    CHECK(html.find("<!DOCTYPE html>\n<html>\n") == 0 && html.find("<h1>2026</h1>\n<p>Pascha: 2026-04-12</p>\n<h2>January</h2>\n") != std::string::npos);
-    CHECK(html.find("<tr><td>2026-01-07</td><td>Wednesday</td><td>Nativity &lt;b&gt;&amp;</td></tr>\n") != std::string::npos);
-    CHECK(html.find("<h2>February") == std::string::npos && html.find("<b>") == std::string::npos);
-    CHECK(html.size() > 7 && html.compare(html.size() - 8, 8, "</html>\n") == 0);
-  }
-
-  {
     CHECK(bcal::escape_ics("a,b;c\\d\r\ne") == "a\\,b\\;c\\\\d\\ne" && bcal::escape_ics("") == "");
     CHECK(bcal::fold_ics("a\nb\n") == "a\r\nb\r\n" && bcal::fold_ics("") == "");
     const auto folded = bcal::fold_ics(std::string(80, 'x') + "\n");
@@ -340,14 +152,72 @@ int main() {
     CHECK(bcal::fold_ics(std::string(100, '\x80') + "\n").size() > 100);   // invalid UTF-8 ends
     // 74 octets, then a 2-octet character that would end at octet 76: it moves to the next line
     CHECK(bcal::fold_ics(std::string(74, 'x') + "\xC3\xA4\n") == std::string(74, 'x') + "\r\n \xC3\xA4\r\n");
+  }
+
+  // --- backends
+  {
+    const std::string tpl = BCAL_TPL_DIR;
+    auto text_of = [&](const char* backend, const char* format, const bcal::YearCalendar& c, const bcal::Language& l = lang()) {
+      const auto& b = bcal::find_backend(backend);
+      return bcal::generate(b, format, bcal::read_template(tpl + "/" + bcal::template_name(b, format)), c, l);
+    };
+    const bcal::Weekdays weekdays{0, 1, 2, 3, 4};
     bcal::YearCalendar c(2026, 13);
-    c.add_day(D("25.12"), "Nativity, a;b");
-    const auto ics = bcal::IcsBackend(std::string(BCAL_TPL_DIR) + "/" + bcal::IcsBackend::kTemplateFile)
-                         .render(c, lang());
-    CHECK(ics.find("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") == 0);
-    CHECK(ics.find("BEGIN:VEVENT\r\nUID:2026-01-07@byzantine-cal\r\nDTSTAMP:20260107T000000Z\r\n"
-                   "DTSTART;VALUE=DATE:20260107\r\nSUMMARY:Nativity\\, a\\;b\r\nEND:VEVENT\r\n") != std::string::npos);
-    CHECK(ics.rfind("END:VCALENDAR\r\n") == ics.size() - 15);
+    c.add_entry(make_entry("Rules", "fasting", {{D("p-48"), "", D("p-1"), weekdays, {{"fasting", "no_meat"}}},
+                                                {D("25.12"), "Nativity <b>&", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_fish"}}}}));
+    c.add_entry(make_entry("Later", "", {{D("25.12"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_oil"}}},
+                                         {D("p+1"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", {"a", "b"}}}}}));
+    CHECK(bcal::template_name(bcal::find_backend("fasting"), "html") == "fasting.html.inja");
+    const auto j = bcal::find_backend("fasting").model(c, lang());
+    CHECK(j["year"] == 2026 && j["offset_days"] == 13 && j["pascha"] == "2026-04-12" && j["ui"]["fasting"] == "Fasting");
+    CHECK(j["months"][0]["name"] == "January" && j["months"][0]["number"] == 1 && j["months"][0]["days"].size() == 1);
+    const auto& nativity = j["months"][0]["days"][0];                  // 25.12.2025 + 13
+    CHECK(nativity["date"] == "2026-01-07" && nativity["date_basic"] == "20260107" && nativity["weekday"] == 3);
+    CHECK(nativity["weekday_name"] == "Wednesday" && nativity["day"] == 7 && nativity["month"] == 1);
+    CHECK(nativity["fasting"] == "no_oil" && nativity["label"] == "Later");   // the last item with a rule wins
+    CHECK(j["months"][1]["days"].size() == 5 && j["months"][1]["days"][0]["date"] == "2026-02-23");   // Mon-Fri of Lent
+    CHECK(j["months"][1]["days"][0]["fasting"] == "no_meat" && j["months"][1]["days"][0]["label"] == "Rules");
+    CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 4);   // 7 weeks of Lent, 7 Jan and 13 April; Jan to Apr
+    CHECK(j["months"][3]["days"].back()["fasting"] == "[\"a\",\"b\"]");   // not text: as JSON
+    const auto html = text_of("fasting", "html", c);
+    CHECK(html.find("<!DOCTYPE html>\n<html>\n") == 0 && html.find("<h1>2026</h1>\n<p>Pascha: 2026-04-12</p>\n<h2>January</h2>\n") != std::string::npos);
+    CHECK(html.find("<tr><td>2026-01-07</td><td>Wednesday</td><td>no_oil</td><td>Later</td></tr>\n") != std::string::npos);
+    CHECK(html.find("<h2>May") == std::string::npos && html.find("<b>") == std::string::npos);
+    CHECK(html.compare(html.size() - 8, 8, "</html>\n") == 0);
+
+    bcal::YearCalendar e(2026, 13);
+    e.add_entry(make_entry("Nicholas", "saint", {{D("25.12"), "Feast, day"}, {D("26.12"), ""}}, "Bishop of *Myra*.\nMore."));
+    e.add_entry(make_entry("Rules", "fasting", {{D("25.12"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_fish"}}}}));
+    const auto ej = bcal::find_backend("events").model(e, lang());
+    CHECK(ej["days"].size() == 2 && ej["months"].size() == 1 && ej["months"][0]["days"].size() == 2);
+    const auto& first = ej["days"][0]["entries"];
+    CHECK(first.size() == 1 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
+    CHECK(first[0]["summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["summary"] == "Nicholas");
+    CHECK(first[0]["description"] == "Bishop of *Myra*.\nMore." && first[0]["data"].is_object());
+    const auto md = text_of("events", "md", e);
+    CHECK(md.find("# 2026\n\nPascha: 2026-04-12\n\n## January\n\n### 2026-01-07, Wednesday\n\n#### Nicholas: Feast, day\n\n"
+                  "Bishop of *Myra*.\nMore.\n") == 0);                // the description is Markdown: not escaped
+    CHECK(md.find("### 2026-01-08, Thursday\n\n#### Nicholas\n") != std::string::npos);
+    const auto ics = text_of("events", "ics", e);
+    CHECK(ics.find("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") == 0 && ics.rfind("END:VCALENDAR\r\n") == ics.size() - 15);
+    CHECK(ics.find("BEGIN:VEVENT\r\nUID:20260107-1@byzantine-cal\r\nDTSTAMP:20260107T000000Z\r\nDTSTART;VALUE=DATE:20260107\r\n"
+                   "SUMMARY:Nicholas: Feast\\, day\r\nDESCRIPTION:Bishop of *Myra*.\\nMore.\r\nEND:VEVENT\r\n") != std::string::npos);
+    CHECK(ics.find("SUMMARY:Nicholas\r\nDESCRIPTION") != std::string::npos && ics.find("fasting") == std::string::npos);
+    // not every backend supports every format, and the names are checked
+    CHECK(throws<bcal::ConfigError>([&] { bcal::generate(bcal::find_backend("fasting"), "md", "x", c, lang()); }));
+    CHECK(throws<bcal::ConfigError>([&] { bcal::require_format(bcal::find_backend("events"), "html"); }));
+    CHECK(!throws<bcal::ConfigError>([&] { bcal::require_format(bcal::find_backend("events"), "ics"); }));
+    CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));
+    // output paths are inside the output directory
+    const auto path_of = [](const char* file) { return bcal::output_path(std::string(file), "events.md.inja", 2026, "de_DE"); };
+    CHECK(path_of("a/./b-$year.$lang") == "a/b-2026.de_DE" && bcal::output_path(std::nullopt, "events.md.inja", 1, "x") == "events.md");
+    for (const char* bad : {"/abs.md", "../x.md", "a/../b.md", "a/..", "", "dir/", "."})
+      CHECK(throws<bcal::ConfigError>([&] { path_of(bad); }));
+    // names of output files
+    CHECK(bcal::expand_name("a-$year.$lang.ics", 2026, "de_DE") == "a-2026.de_DE.ics" && bcal::expand_name("$$year", 1, "x") == "$year");
+    CHECK(bcal::expand_name("plain", 1, "x") == "plain" && bcal::expand_name("", 1, "x").empty());
+    for (const char* bad : {"$x", "a$", "$yea"}) CHECK(throws<bcal::ConfigError>([&] { bcal::expand_name(bad, 1, "x"); }));
+    CHECK(bcal::expand_name("$years", 2026, "x") == "2026s");
   }
 
   // --- configuration
@@ -375,10 +245,9 @@ int main() {
     CHECK(c.find_template("two.inja") == dir / "b" / "two.inja");
     CHECK(throws<bcal::ConfigFileError>([&] { c.find_template("none.inja"); }));
     CHECK(throws<bcal::ConfigFileError>([&] { c.find_template("dirname"); }));   // a directory is no template
-    // the path can be given to a backend as it is
-    write("a/tpl/markdown.inja", "year {{ year }}");
-    CHECK(bcal::MarkdownBackend(c.find_template(bcal::MarkdownBackend::kTemplateFile))
-              .render(bcal::YearCalendar(2026), lang()) == "year 2026");
+    // the path can be read as it is
+    write("a/tpl/year.inja", "year {{ year }}");
+    CHECK(bcal::render_template({{"year", 2026}}, bcal::read_template(c.find_template("year.inja"))) == "year 2026");
     try {
       c.find_template("none.inja");
     } catch (const bcal::ConfigFileError& e) {
@@ -449,24 +318,26 @@ int main() {
     CHECK(throws<bcal::ConfigFileError>([&] { c.find_language_file("de_DE"); }));        // no lang_dir
     CHECK(bcal::ByzantineCalConfig(write("o.yaml", "language: any thing!\n")).language() == "any thing!");
 
-    // which file: -C, else bcal.yaml in the working directory
-    fs::current_path(dir / "a");                                              // has a bcal.yaml
-    CHECK(bcal::ByzantineCalConfig::find_file(std::nullopt) == "bcal.yaml");
-    CHECK(bcal::ByzantineCalConfig::find_file(std::string("given.yaml")) == "given.yaml");
-    fs::current_path(dir / "b");                                              // has none
-    CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig::find_file(std::nullopt); }));
-    // something unusable named bcal.yaml is not skipped, it is reported when it is read
-    fs::create_directories(dir / "c" / "bcal.yaml");                          // a directory
-    fs::create_directories(dir / "d");
-    fs::create_symlink("bcal.yaml", dir / "d" / "bcal.yaml");                 // a symlink loop
-    fs::create_directories(dir / "e");
-    fs::create_symlink("nowhere.yaml", dir / "e" / "bcal.yaml");              // a dangling symlink
-    for (const char* sub : {"c", "d", "e"}) {
-      fs::current_path(dir / sub);
-      const auto found = bcal::ByzantineCalConfig::find_file(std::nullopt);
-      CHECK(found == "bcal.yaml");
-      CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig{found}; }));
-    }
+  }
+
+  // --- entries of files and directories
+  {
+    Sandbox sb;
+    sb.write("e/b.md", "---\nname: B\nlang: de_DE\ndays: [\"02.01\"]\n---\n");
+    sb.write("e/a.yaml", "name: A\ndays: [\"01.01\"]\n---\nname: A2\nlang: en_US\ndays: [\"01.01\"]\n");
+    sb.write("f.yaml", "name: F\ndays: [\"03.01\"]\n");
+    sb.write("g.md", "---\nname: G\ndays: [\"04.01\"]\n---\n");
+    auto names = [&](std::vector<std::filesystem::path> paths, const std::optional<std::string>& l = std::nullopt) {
+      std::string out;
+      for (const auto& e : bcal::load_entry_paths(paths, l)) out += e.name + ";";
+      return out;
+    };
+    CHECK(names({sb.dir / "f.yaml", sb.dir / "e", sb.dir / "g.md"}) == "F;A;A2;B;G;");   // in the order of the list
+    CHECK(names({sb.dir / "g.md", sb.dir / "f.yaml"}) == "G;F;" && names({}).empty());
+    CHECK(names({sb.dir / "e", sb.dir / "f.yaml"}, "de_DE") == "A;B;F;" && names({sb.dir / "e"}, "fr_FR") == "A;");
+    CHECK(throws<bcal::ConfigFileError>([&] { names({sb.dir / "nope.yaml"}); }));
+    sb.write("h.yml", "name: H\ndays: [\"05.01\"]\n");
+    CHECK(throws<std::invalid_argument>([&] { names({sb.dir / "h.yml"}); }));   // not .md or .yaml
   }
 
   // --- languages
@@ -559,13 +430,13 @@ int main() {
     }
     // the Markdown template escapes the texts of a language
     bcal::YearCalendar yc(2026, 13);
-    yc.add_day(D("25.12"), "x");
-    const auto md = bcal::MarkdownBackend(std::string(BCAL_TPL_DIR) + "/markdown.inja")
-                        .render(yc, bcal::Language(sb.write("xx.yaml",
-                            "months: ['Jan|x', b, c, d, e, f, g, h, i, j, k, l]\nweekdays: [a, b, 'W|3', d, e, f, g]\n"
-                            "ui: {date: 'Da|te', weekday: w, data: d, pascha: '# P'}\n"), no_fallback));
-    CHECK(md.find("## Jan\\|x") != std::string::npos && md.find("| Da\\|te |") != std::string::npos);
-    CHECK(md.find("\\# P: 2026-04-12") != std::string::npos && md.find("| 2026-01-07 | W\\|3 |") != std::string::npos);
+    yc.add_entry(make_entry("x", "event", {{D("25.12"), ""}}));
+    const bcal::Language odd(sb.write("xx.yaml",
+        "months: ['Jan|x', b, c, d, e, f, g, h, i, j, k, l]\nweekdays: [a, b, 'W|3', d, e, f, g]\nui: {pascha: '# P'}\n"), no_fallback);
+    const auto& events = bcal::find_backend("events");
+    const auto md = bcal::generate(events, "md", bcal::read_template(std::string(BCAL_TPL_DIR) + "/events.md.inja"), yc, odd);
+    CHECK(md.find("## Jan\\|x") != std::string::npos && md.find("\\# P: 2026-04-12") != std::string::npos);
+    CHECK(md.find("### 2026-01-07, W\\|3") != std::string::npos);
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::Language(sb.dir / "nope.yaml", no_fallback); }));
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::Language(sb.dir, no_fallback); }));   // a directory
   }
@@ -714,9 +585,7 @@ int main() {
     CHECK(c.at(1, 7).entries.size() == 2 && c.at(1, 7).entries[0].entry == &n);      // 25.12 + 13 days, in the order added
     CHECK(c.at(1, 7).entries[1].entry->name == "Ann" && c.at(1, 14).entries[0].entry->name == "Ann");  // 01.01 + 13
     CHECK(c.at(4, 19).entries.size() == 1 && c.at(4, 19).entries[0].entry == &n);        // Pascha 12.04 + 7
-    CHECK(c.at(1, 8).entries.empty() && !c.at(1, 7).has_rule());                                      // separate from the rules
-    c.add_day(D("25.12"), "x");
-    CHECK(c.at(1, 7).has_rule() && c.at(1, 7).entries.size() == 2);
+    CHECK(c.at(1, 8).entries.empty());
     int total = 0;
     for (const auto& d : c) total += static_cast<int>(d.entries.size());
     CHECK(total == 4);                                                                               // 30.02 never exists
@@ -777,11 +646,6 @@ int main() {
     CHECK(y.at(1, 7).entries.size() == 1 && y.at(1, 13).entries.size() == 1);
     CHECK(y.at(12, 25).entries.empty() && y.at(12, 31).entries.empty());   // 25.12 and 31.12 of 2027 are in 2028
   }
-
-  // --- invalid input / parameters
-  CHECK(throws<std::invalid_argument>([] { cal("- \"31.04\": x\n", 2026); }));
-  for (int bad : {0, 10000}) CHECK(throws<std::invalid_argument>([&] { cal("[]", bad); }));
-  for (int ok : {1, 2012, 2100, 9999}) CHECK(!throws<std::invalid_argument>([&] { cal("[]", ok); }));
 
   std::printf(failures ? "%d failure(s)\n" : "all tests passed\n", failures);
   return failures ? 1 : 0;

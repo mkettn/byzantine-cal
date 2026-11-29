@@ -20,10 +20,8 @@ struct EntryRef {
 
 struct CalendarDay {
   std::chrono::year_month_day date;
-  std::optional<std::string> data;
   std::vector<EntryRef> entries;  // in the order they were added
 
-  bool has_rule() const { return data.has_value(); }
   std::chrono::weekday weekday() const {
     return std::chrono::weekday{std::chrono::sys_days{date}};
   }
@@ -47,12 +45,7 @@ class YearCalendar {
 
   std::chrono::year_month_day pascha() const { return pascha_; }
 
-  void add_day(const Day& day, std::string data);
-
-  void add_range(const Day& start, const Day& end, const Weekdays& weekdays,
-                 std::string data);
-
-  // The calendar keeps the entry, and it is added to its days like the dates of add_day().
+  // The calendar keeps the entry and puts it on its days: with the offset, Pascha-relative, over New Year.
   const Entry& add_entry(Entry entry);
 
   const CalendarDay& at(std::chrono::year_month_day date) const;

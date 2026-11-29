@@ -5,15 +5,17 @@
 
 #include <charconv>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
-#include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
+#include "backend.h"
 #include "byzantine_cal_config.h"
+#include "entry.h"
 #include "language.h"
-#include "calendar_loader.h"
 #include "pascha.h"
 #include "template_backend.h"
 
@@ -22,35 +24,31 @@ static bool parse_int(const std::string& text, int& out) {
   return ec == std::errc() && ptr == text.data() + text.size();
 }
 
-static const char USAGE[] = R"(byzantine-cal - check a fasting calendar file and generate the calendar of a year.
+static const char USAGE[] = R"(byzantine-cal - check the entries of a project and generate the outputs of a year.
 
-Dates are written DD.MM (e.g. 25.12), ranges as DD.MM..DD.MM,
+The project file names the entries (saints, events, fasting rules) and the outputs to generate.
+Dates in the entries are written DD.MM (e.g. 25.12), ranges as DD.MM..DD.MM,
 and Pascha-relative days as p, p+39, p-7w, p-7w<wed.
 
 Usage:
-  byzantine-cal [options] <yaml_file>
+  byzantine-cal [options] <project_file>
 
 Options:
   -v --verbose  Show debug output.
   -q --quiet    Only show errors.
   -y <year>, --year=<year>
-                Generate the calendar of this year and render it.
+                Generate the outputs of this year. Without it the project file
+                and its entries are only checked.
   --old         Old (Julian) calendar: shift all fixed (DD.MM) dates by
                 13 days, e.g. 25.12 becomes 7 January. Pascha dates are
                 not shifted. Needs --year.
-  -o <file>, --output=<file>
-                Write the result to this file instead of stdout.
-                Needs --year.
+  -o <dir>, --output-dir=<dir>
+                Directory of the generated files.
+                Default: the current directory. Needs --year.
   -l <language>, --lang=<language>
-                Language of month and weekday names: the name of a language file
-                in a lang_dir of the configuration, e.g. de_DE. Overrides the
-                language option of the configuration. Needs --year.
-  -f <format>, --format=<format>
-                Output format: markdown (default), html or ics (iCalendar, one
-                all-day event for every day with an entry). Needs --year.
-  -C <file>     Configuration file (it names the template and language
-                directories).
-                Default: bcal.yaml in the current directory. Needs --year.
+                Language of month and weekday names and of the entries: the
+                name of a language file in a lang_dir of the project file,
+                e.g. de_DE. Overrides the language option. Needs --year.
   -h --help     Show this help.
   --version     Show version.
 
@@ -91,69 +89,65 @@ int main(int argc, char** argv) {
   const bool generate = static_cast<bool>(args["--year"]);
   if (generate ? !parse_int(args["--year"].asString(), year) ||
                      year < bcal::kMinYear || year > bcal::kMaxYear
-               : args["--old"].asBool() || args["--output"] || args["-C"] ||
-                     args["--lang"] || args["--format"]) {
+               : args["--old"].asBool() || args["--output-dir"] || args["--lang"]) {
     spdlog::error(generate ? "year must be a whole number in 1..9999"
-                           : "--old, --output, --lang, --format and -C need --year");
+                           : "--old, --output-dir and --lang need --year");
     return 3;
   }
-  const std::string format = args["--format"] ? args["--format"].asString() : "markdown";
-  if (format != "markdown" && format != "html" && format != "ics") {
-    spdlog::error("format must be markdown, html or ics");
-    return 3;
-  }
-  const int offset_days =
-      args["--old"].asBool() ? bcal::kJulianGregorianOffsetDays : 0;
+  const int offset_days = args["--old"].asBool() ? bcal::kJulianGregorianOffsetDays : 0;
 
-  const auto path = args["<yaml_file>"].asString();
-  spdlog::debug("reading {}", path);
-
-  // Without --year the file is only checked, for a leap year so that 29.02 is fine.
-  constexpr int kCheckYear = 2000;
-  std::optional<bcal::YearCalendar> calendar;
+  namespace fs = std::filesystem;
+  const fs::path project = args["<project_file>"].asString();
+  std::vector<std::pair<fs::path, std::string>> files;  // what to write, and where
   try {
-    calendar.emplace(bcal::load_year_calendar_file(path, generate ? year : kCheckYear, offset_days));
-  } catch (const bcal::ConfigFileError& e) {
-    spdlog::error("{}", e.what());
-    return 2;
-  } catch (const std::exception& e) {
-    spdlog::error("{}", e.what());
-    return 1;
-  }
-  spdlog::info("{}: OK", path);
+    spdlog::debug("reading {}", project.string());
+    const bcal::ByzantineCalConfig config(project);
+    if (config.entry_paths().empty()) spdlog::warn("{}: no entries", project.string());
 
-  if (!generate) return 0;
+    // The language, for the names of months and weekdays and to select the entries.
+    std::optional<std::string> name;
+    if (generate) {
+      name = args["--lang"] ? std::optional<std::string>(args["--lang"].asString()) : config.language();
+      if (!name)
+        throw bcal::ConfigError(project.string() + ": no language: set language: in the project file or use --lang");
+      spdlog::debug("language {}", *name);
+    }
+    const auto entries = bcal::load_entry_paths(config.entry_paths(), name);
+    spdlog::info("{}: OK ({} entries)", project.string(), entries.size());
 
-  std::string text;
-  try {
-    const bcal::ByzantineCalConfig config(bcal::ByzantineCalConfig::find_file(
-        args["-C"] ? std::optional<std::string>(args["-C"].asString()) : std::nullopt));
-    spdlog::debug("configuration {}", config.file().string());
-    const char* template_file = format == "ics"    ? bcal::IcsBackend::kTemplateFile
-                                : format == "html" ? bcal::HtmlBackend::kTemplateFile
-                                                   : bcal::MarkdownBackend::kTemplateFile;
-    const auto template_path = config.find_template(template_file);
-    const auto name = args["--lang"] ? std::optional<std::string>(args["--lang"].asString())
-                                     : config.language();
-    if (!name)
-      throw bcal::ConfigError(config.file().string() + ": no language: set language: in the configuration or use --lang");
-    spdlog::debug("language {}", *name);
+    // The outputs: the backend and the format are known, and no two are written to the same file.
+    // Checking only, the year and the language are not known and replaced by something.
+    const std::string lang = name.value_or("lang");
+    std::set<fs::path> seen;
+    std::vector<std::pair<const bcal::Backend*, std::pair<std::string, fs::path>>> outputs;  // backend, template, file
+    for (const auto& output : config.outputs()) {
+      const auto& backend = bcal::find_backend(output.backend);
+      bcal::require_format(backend, output.format);
+      const auto template_file = bcal::template_name(backend, output.format);
+      const auto path = bcal::output_path(output.file, template_file, generate ? year : 2000, lang);
+      const bool varies = !generate && output.file && output.file->find('$') != std::string::npos;  // by year or language
+      if (!varies && !seen.insert(path).second)
+        throw bcal::ConfigError(project.string() + ": two outputs are written to " + path.string());
+      outputs.push_back({&backend, {template_file, path}});
+    }
+    if (!generate) return 0;
+    if (outputs.empty()) throw bcal::ConfigError(project.string() + ": no outputs to generate");
+
     const auto find = [&](const std::string& l) { return config.find_language_file(l); };
     const bcal::Language language(find(*name), find);
-    std::unique_ptr<bcal::TemplateBackend> backend;
-    if (format == "ics")
-      backend = std::make_unique<bcal::IcsBackend>(template_path);
-    else if (format == "html")
-      backend = std::make_unique<bcal::HtmlBackend>(template_path);
-    else
-      backend = std::make_unique<bcal::MarkdownBackend>(template_path);
-    text = backend->render(*calendar, language);
+    bcal::YearCalendar calendar(year, offset_days);
+    for (const auto& entry : entries) calendar.add_entry(entry);
+
+    const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      const auto& [backend, target] = outputs[i];
+      const auto text = bcal::generate(*backend, config.outputs()[i].format,
+                                       bcal::read_template(config.find_template(target.first)), calendar, language);
+      files.emplace_back(directory / target.second, text);
+    }
   } catch (const bcal::ConfigFileError& e) {
     spdlog::error("{}", e.what());
     return 2;
-  } catch (const bcal::ConfigError& e) {
-    spdlog::error("{}", e.what());
-    return 1;
   } catch (const bcal::TemplateFileError& e) {
     spdlog::error("{}", e.what());
     return 2;
@@ -161,22 +155,24 @@ int main(int argc, char** argv) {
     spdlog::error("template error: {}", e.what());
     return 1;
   } catch (const std::exception& e) {
-    spdlog::error("cannot generate the calendar: {}", e.what());
+    spdlog::error("{}", e.what());
     return 1;
   }
 
-  // Any failure to write is an error, also one that only shows when flushing.
-  bool written;
-  if (args["--output"]) {
-    const auto out_path = args["--output"].asString();
-    std::ofstream out(out_path);
+  // Any failure to write is an error, also one that only shows when closing the file.
+  int status = 0;
+  for (const auto& [file, text] : files) {
+    std::error_code ec;
+    if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
+    std::ofstream out(file, std::ios::binary);
     out << text;
     out.close();
-    written = !out.fail();
-    if (!written) spdlog::error("cannot write {}", out_path);
-  } else {
-    written = std::fputs(text.c_str(), stdout) >= 0 && std::fflush(stdout) == 0;
-    if (!written) spdlog::error("cannot write to stdout");
+    if (out.fail()) {
+      spdlog::error("cannot write {}", file.string());
+      status = 2;
+    } else {
+      spdlog::info("wrote {}", file.string());
+    }
   }
-  return written ? 0 : 2;
+  return status;
 }

@@ -1,4 +1,4 @@
-# An example configuration: copy it to bcal.yaml in the directory you work in, or give it with -C.
+# An example project file: copy it to your project and add the entries.
 # See docs/configuration.md.
 # The templates and the language files are installed under <prefix>/lib/byzantine-cal:
 # change the names if the prefix is not /usr/local.
@@ -7,3 +7,8 @@ template_dir:
 lang_dir:
   - /usr/local/lib/byzantine-cal/lang
 language: en_US
+entries: [entries]
+outputs:
+  - {backend: fasting, format: html}
+  - {backend: events, format: md}
+  - {backend: events, format: ics}

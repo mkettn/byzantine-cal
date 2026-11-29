@@ -1,7 +1,7 @@
 # Agent guidelines for byzantine-cal
 
-C++20 command line tool that checks a fasting calendar file and generates the calendar of a year from it
-with templates.
+C++20 command line tool that reads entries (fasting rules, saints, events) and generates the fasting
+calendar and an overview of the entries of a year with templates.
 
 ## Folders
 

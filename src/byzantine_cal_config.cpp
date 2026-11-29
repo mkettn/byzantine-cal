@@ -29,15 +29,6 @@ std::string location(const fs::path& file, const YAML::Node& node) {
   return file.string() + (line > 0 ? ":" + std::to_string(line) : "") + ": ";
 }
 
-fs::path ByzantineCalConfig::find_file(const std::optional<std::string>& path_from_cli) {
-  if (path_from_cli) return *path_from_cli;
-  // Whatever is there is used, also a directory or a broken symlink: the
-  // constructor reports it, instead of silently reporting no file.
-  std::error_code ec;
-  if (fs::exists(fs::symlink_status("bcal.yaml", ec))) return "bcal.yaml";
-  throw ConfigFileError("no configuration file found: use -C or put bcal.yaml in the current directory");
-}
-
 ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
   const YAML::Node root = load_yaml_file(file, "configuration file");
   if (root.IsNull()) return;  // an empty file: no options

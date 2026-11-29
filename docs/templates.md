@@ -1,48 +1,56 @@
 # Templates
 
-The output is produced by a *backend* that renders the calendar of a year with a template. The
-templates use [inja](https://github.com/pantor/inja), a template engine with a Jinja-like syntax. The
-program has three formats, chosen with `--format`: Markdown (`markdown.inja`, the default), HTML
-(`html.inja`) and iCalendar (`ics`, `ics.inja`). Another format needs another template and a backend class for it,
-see below.
+The outputs are produced by *backends*. A backend turns the calendar of a year into data, and renders
+it with a template. The templates use [inja](https://github.com/pantor/inja), a template engine
+with a Jinja-like syntax.
 
-## The Markdown template
+## Backends and formats
 
-`tpl/markdown.inja` is the template of the Markdown backend. It is installed with the program and found through the `template_dir` option of the
-[configuration](configuration.md). To change the output, copy it, edit the copy and put its directory
-first in `template_dir`.
+An output of the [project file](configuration.md#the-project-file) names a backend and a format. The
+template is called `<backend>.<format>.inja` and is found through the `template_dir` option. Without
+a `file` the output is written to the output directory (`--output-dir`) under the name of the
+template without `.inja`. A backend supports only some formats:
 
-The result has a heading with the year, the date of Pascha, and a table for each month that has a
-day with an entry.
+| Backend | Formats | Output |
+|---|---|---|
+| `fasting` | `html` | `fasting.html`: the days with a fasting rule, in a table for each month. |
+| `events` | `md`, `ics` | `events.md`: the entries of each day, with their descriptions. `events.ics`: an iCalendar file (RFC 5545) with an all-day event for every entry on a day. |
 
-## The HTML template
+To change an output, copy its template, edit the copy and put its directory first in `template_dir`.
+The `ics` output has CRLF line ends and lines of at most 75 octets: the program does that, so the
+template does neither.
 
-`tpl/html.inja` makes a complete HTML page with the same content as the Markdown one: the year, the
-date of Pascha, and a table for each month that has a day with an entry.
+## The fasting backend
 
-## The iCalendar template
-
-`tpl/ics.inja` makes an iCalendar file (RFC 5545) that calendar apps can import: one all-day event
-for every day with an entry, whose summary is the `data` of the entry. An event has the `UID`
-`<date>@byzantine-cal` and a `DTSTAMP` of that date at 00:00 UTC, so importing the file again does
-not duplicate the events. A year without entries gives a calendar without events. The backend turns
-the line ends into CRLF and folds lines longer than 75 octets, so the template does neither;
-`render_template()` alone does not.
-
-## Data
-
-A template gets the calendar as JSON:
+The `fasting` annotation of an item of an entry's `days` is the fasting rule of its days (see
+[Entries](entries.md#annotations)). A day with a rule gets:
 
 | Name | Content |
 |---|---|
-| `year` | The year. |
-| `offset_days` | The offset that was added to the fixed dates (13 with `--old`). |
-| `pascha` | The date of Pascha, `YYYY-MM-DD`. |
-| `days` | Every day of the year, in order. |
-| `months` | The 12 months, each with `number`, `name`, `rule_count` and its `days`. |
-| `ui` | The texts of the [language](language.md): `ui.date` and so on. |
+| `fasting` | The value of the annotation. If more items on a day have one, the last one wins. A value that is not text is given as JSON. |
+| `label` | The title of that item, or the name of its entry without a title. |
 
-A day has:
+The data of a template are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` (the texts of the
+[language](language.md): `ui.date` and so on), `days` (the days with a rule, in order) and `months`
+(the months that have a day with a rule, each with `number`, `name` and its `days`).
+
+## The events backend
+
+The data are the same, but the days are the ones with entries, and a day has the list `entries`.
+Entries of the type `fasting` are left out. An entry has:
+
+| Name | Content |
+|---|---|
+| `name` | The name of the entry. |
+| `type` | The type of the entry, empty without one. |
+| `title` | The title of the item that is on the day, empty without one. |
+| `summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
+| `description` | The text after the header of a `.md` entry, which is Markdown. |
+| `data` | The annotations of the item, as a map. |
+
+## Days
+
+Every day has:
 
 | Name | Content |
 |---|---|
@@ -51,40 +59,34 @@ A day has:
 | `year`, `month`, `day` | The parts of the date, as numbers. |
 | `weekday` | 1 (Monday) to 7 (Sunday). |
 | `weekday_name` | The name of the weekday in the language. |
-| `has_rule` | Whether an entry of the calendar file applies to the day. |
-| `data` | The YAML of the value of that entry on one line, empty without an entry. |
 
 `months[].name` is the name of the month in the language. All dates are Gregorian.
 
 ## Syntax
 
 The inja built-ins are available (`for`, `if`, `length`, `upper`, ...), see its documentation. The
-backend adds:
+program adds:
 
 - **`escape_markdown(text)`** puts a backslash before every character that has a meaning in
   Markdown, and turns newlines into `<br>`. Use it for anything that is not controlled by the
-  template, which is the data and the language texts.
+  template, which is the names and the language texts. The `description` of an entry is Markdown
+  itself, and is meant to be written as it is.
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
 - **`escape_ics(text)`** escapes `\`, `;`, `,` and newlines for an iCalendar text value.
-- **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind.
-- **Line statements** start with `%%`. Inja's default, `##`, would be a Markdown heading.
+- **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
+  leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
+- **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind, and
+  one at the end of a line takes the line break with it.
 
-An example that lists the days with a rule:
+An example that lists the entries of each day:
 
 ```
-# {{ year }}
-{% for month in months %}
-{% if month.rule_count > 0 %}
-
-## {{ escape_markdown(month.name) }}
-{% for day in month.days %}
-{% if day.has_rule %}
-- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(day.data) }}
-{% endif %}
-{% endfor %}
-{% endif %}
-{% endfor %}
+%% for day in days
+%% for e in day.entries
+- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e.summary) }}
+%% endfor
+%% endfor
 ```
 
 A template that cannot be read, is invalid, or fails when it is rendered (an unknown variable, a wrong
@@ -92,21 +94,16 @@ argument) is an error, see the exit status in the [README](../README.md#run).
 
 ## From C++
 
-The backends are in `src/template_backend.h`. `TemplateBackend` reads the template from the file
-whose path it is given. `MarkdownBackend`, `HtmlBackend` and `IcsBackend` are the formats, and their templates are called
-`MarkdownBackend::kTemplateFile` (`markdown.inja`), `HtmlBackend::kTemplateFile` (`html.inja`) and
-`IcsBackend::kTemplateFile` (`ics.inja`).
+A backend (`src/backend.h`) turns a `YearCalendar` and a `Language` into the JSON of the template with
+`model()`. `find_backend()` gets one by its name (`ConfigError` for an unknown one), `template_name()` gives
+the name of its template, and `generate()` renders the text of a template with the model of a backend
+(`ConfigError` if the backend does not support the format, `TemplateError` if the template fails):
 
 ```cpp
-bcal::MarkdownBackend backend(config.find_template(bcal::MarkdownBackend::kTemplateFile));
-std::string text = backend.render(calendar, language);   // TemplateFileError / TemplateError on failure
+const bcal::Backend& backend = bcal::find_backend("events");
+std::string text = bcal::generate(backend, "md", bcal::read_template(path), calendar, language);
 ```
 
-`config` is a `ByzantineCalConfig` ([Configuration](configuration.md#from-c)) and `language` a
-`Language` ([Languages](language.md#from-c)).
-
-`calendar_to_json()` builds the data described above, and `render_template()` renders a template
-text with it. `TemplateFileError` (a `TemplateError`) is thrown for a template that cannot be read,
-and `TemplateError` for one that is invalid or fails to render, for whatever reason. A new format
-needs its own template and a class like `MarkdownBackend` that names it; a class that has to post-process
-the result (like `IcsBackend`) overrides `render()`.
+`read_template()` (`src/template_backend.h`) reads the template file (`TemplateFileError` if it
+cannot), and `render_template()` renders a template text with any JSON. A new backend is a class
+that names the formats it supports and builds the model of the days it shows.

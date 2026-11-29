@@ -4,5 +4,6 @@ weekdays: [Montag, Dienstag, Mittwoch, Donnerstag, Freitag, Samstag, Sonntag]
 ui:
   date: Datum
   weekday: Wochentag
-  data: Daten
+  fasting: Fasten
+  reason: Anlass
   pascha: Pascha

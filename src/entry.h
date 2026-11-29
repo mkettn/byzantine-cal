@@ -32,6 +32,11 @@ struct Entry {
 // cannot be read.
 std::vector<Entry> load_entry_file(const std::filesystem::path& file);
 
+// The entries of files and directories (see load_entries), in the order of the list. A file is
+// read as load_entry_file does, and the entries of another language are left out as well.
+std::vector<Entry> load_entry_paths(const std::vector<std::filesystem::path>& paths,
+                                    const std::optional<std::string>& language = std::nullopt);
+
 // The entries of all *.md and *.yaml files of the directory, sorted by file name.
 // ConfigFileError if it cannot be read. With a language, the entries with another lang: are
 // left out.

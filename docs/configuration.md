@@ -1,12 +1,14 @@
 # Configuration
 
-byzantine-cal reads a configuration file when it generates a calendar (`--year`). It tells the
-program where to find templates and language files, and which language to use.
+byzantine-cal is given a project file, which is also its configuration. It tells the program where
+to find templates and language files, which language to use, where the entries are, and what to
+generate.
 
-## The configuration file
+## The project file
 
-A YAML file with these options. All of them are optional, but a language and the directories that
-hold its language file and the template are needed to generate a calendar.
+A YAML file with these options. All of them are optional, but a language, the directories that
+hold its language file and the templates, and some entries and outputs are needed to generate
+something.
 
 ```yaml
 template_dir:          # directories to look for templates, in this order
@@ -14,6 +16,12 @@ template_dir:          # directories to look for templates, in this order
   - tpl                # a name relative to the directory of this file
 lang_dir: [lang]       # directories to look for language files, the same way
 language: de_DE        # the language: the file de_DE.yaml in a lang_dir
+entries:               # files and directories with entries
+  - entries
+  - fasting.yaml
+outputs:               # what to generate
+  - {backend: fasting, format: html}
+  - {backend: events, format: ics, file: events-$year.ics}
 ```
 
 | Option | Meaning |
@@ -21,50 +29,21 @@ language: de_DE        # the language: the file de_DE.yaml in a lang_dir
 | `template_dir` | A list of directories to look for templates, see [Templates](templates.md). |
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
+| `entries` | A list of files and directories with [entries](entries.md), in this order. |
+| `outputs` | A list of outputs. `backend` and `format` are required text, see [Templates](templates.md#backends-and-formats). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
 
-## The project file
-
-The same file format is the project file, which also says where the entries are and what to
-generate:
-
-```yaml
-entries:                 # files and directories with entries
-  - entries
-  - fasting.yaml
-outputs:                 # what to generate
-  - {backend: fasting, format: html}
-  - {backend: events, format: ics, file: events.ics}
-```
-
-| Option | Meaning |
-|---|---|
-| `entries` | A list of files and directories with [entries](entries.md), in this order. Names are absolute, or relative to the project file as for `template_dir` below. |
-| `outputs` | A list of outputs. `backend` and `format` are required text. `file` is the name of the output file in the output directory, and the name of the template without `.inja` when it is left out. |
-
-Names in `template_dir` and `lang_dir` are either absolute, or relative to the directory of the
-configuration file, as it was given (a symlink is not followed). The first directory that has the
+Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
+the project file, as it was given (a symlink is not followed). The first directory that has the
 file wins.
 
 Unknown options, an option that is set twice, a value of the wrong type and a file with several
 YAML documents are errors. They are reported with the file and the line.
 
-## Which file is used
-
-In this order:
-
-1. The file given with `-C <file>`. It is used as it is, so a missing file is an error and there is
-   no fallback to the next place.
-2. `bcal.yaml` in the current directory. If there is something with that name it is used, and
-   reported if it cannot be read (a directory, a broken symlink).
-
-There is no configuration that is built into the program. Without `-C` and without a `bcal.yaml` the
-program stops with an error.
-
 ## The example configuration
 
 `config/example.yaml` is installed to `<prefix>/share/doc/byzantine-cal/example.yaml`. It names the
 templates and the language files that are installed under `<prefix>/lib/byzantine-cal`, so copy it
-to `bcal.yaml` and change the names if the prefix is not `/usr/local`:
+and change the names if the prefix is not `/usr/local`, then add the entries of your project:
 
 ```yaml
 template_dir:
@@ -72,6 +51,10 @@ template_dir:
 lang_dir:
   - /usr/local/lib/byzantine-cal/lang
 language: en_US
+entries: [entries]
+outputs:
+  - {backend: fasting, format: html}
+  - {backend: events, format: md}
 ```
 
 To use other templates or languages, list your own directory first:
@@ -80,22 +63,28 @@ To use other templates or languages, list your own directory first:
 template_dir:
   - my-templates
   - /usr/local/lib/byzantine-cal/tpl
-lang_dir:
-  - my-languages
-  - /usr/local/lib/byzantine-cal/lang
-language: de_CH
 ```
+
+There is no configuration that is built into the program: the project file is its argument.
+
+## Checking
+
+Without `--year` the program checks the project file and loads its entries, and it checks what
+does not depend on the year: the backend and the format of the outputs, and their file names (a
+name with `$year` or `$lang` is not compared with the others). A missing `language` is only an
+error when the outputs are generated.
+Templates and languages are only needed, and found, when the outputs are generated.
 
 ## Errors
 
-A configuration file that cannot be read, a template or language file that is not found, and an
-invalid configuration are errors, see the exit status in the [README](../README.md#run). So is a
-missing `language`, when neither the configuration nor `--lang` sets one.
+A project file that cannot be read, a template, language or entry file that is not found, and an
+invalid project are errors, see the exit status in the [README](../README.md#run). So is a missing
+`language` when generating, if neither the project file nor `--lang` sets one, and an output with an unknown
+backend, a format the backend does not support, or a file name that another output also has.
 
 ## Running without installing
 
-To run the program from the build directory, give it a configuration that points at the sources,
-with `-C` or as `bcal.yaml`:
+To run the program from the build directory, point the project file at the sources:
 
 ```yaml
 template_dir: [/path/to/byzantine-cal/tpl]
@@ -105,14 +94,12 @@ language: en_US
 
 ## From C++
 
-`ByzantineCalConfig` (`src/byzantine_cal_config.h`) reads the file. `find_file()` chooses the file as
-described above, and the constructor reads it. `entry_paths()` and `outputs()` (a list of
-`OutputSpec`) hold the options of a project file. `find_template()` and `find_language_file()`
+`ByzantineCalConfig` (`src/byzantine_cal_config.h`) reads the file. `entry_paths()` and `outputs()`
+(a list of `OutputSpec`) hold the entries and outputs. `find_template()` and `find_language_file()`
 return the path of a file, ready to use, or throw `ConfigFileError`. `ConfigFileError` is a
 `ConfigError`, and the messages of both name the file and the line.
 
 ```cpp
-auto file = bcal::ByzantineCalConfig::find_file(path_from_option_C);
-bcal::ByzantineCalConfig config(file);
-auto template_path = config.find_template("markdown.inja");
+bcal::ByzantineCalConfig config("project.yaml");
+auto template_path = config.find_template("events.md.inja");
 ```
