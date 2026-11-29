@@ -589,7 +589,7 @@ int main() {
           "---\nname: Lent\ntype: fasting\ndays:\n"
           "  - \"25.12\": {title: Nativity, fasting: no_fish, note: [a, b], extra: {k: v}}\n"
           "  - \"p-48..p-1\": {apply_to: mon..fri, fasting: no_meat}\n"
-          "  - \"p-48..p-1\":\n      apply_to: [sat, sun]\n      fasting: no_dairy\n"
+          "  - \"p-48..p-1\":\n      apply_to: sat,sun\n      fasting: no_dairy\n"
           "  - \"06.12\": Feast\n  - \"01.01\"\n---\n"));
       CHECK(a.days.size() == 5 && a.days[0].title == "Nativity" && a.days[0].apply_to == bcal::all_weekdays());
       CHECK(a.days[0].data == nlohmann::json::parse(R"({"fasting":"no_fish","note":["a","b"],"extra":{"k":"v"}})"));
@@ -601,10 +601,11 @@ int main() {
     CHECK(load_one(sb.write("n.md", "---\nname: A\ndays:\n  - \"01.01\": {n: 1, b: yes, l: [x, ~], m: {k: 2.50}}\n---\n")).days[0].data ==
           nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
     CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
-    CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: []}\n---\n", "a10.md:4: apply_to has no weekdays"));
+    CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [sat, sun]}\n---\n", "a10.md:4: apply_to must be text"));
+    CHECK(bad("a12.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: \"\"}\n---\n", "a12.md:4: apply_to:"));
     CHECK(bad("a11.yaml", "name: A\ndays: [\"01.01\"]\n---\nname: B\ndays:\n  - \"01.01\": {apply_to: funday}\n", "a11.yaml:6: apply_to:"));
     CHECK(bad("a3.md", "---\nname: A\ndays:\n  - \"01.01..05.01\": {apply_to: funday}\n---\n", "a3.md:4: apply_to:"));
-    CHECK(bad("a4.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [[x]]}\n---\n", "a4.md:4: apply_to: weekdays must be text"));
+    CHECK(bad("a4.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [[x]]}\n---\n", "a4.md:4: apply_to must be text"));
     CHECK(bad("a5.md", "---\nname: A\ndays:\n  - \"01.01..05.01\": {apply_to: sat,sun, fasting: no_dairy}\n---\n",
               "a5.md:4: the annotation \"sun\" has no value (a list of weekdays needs quotes"));
     CHECK(bad("a6.md", "---\nname: A\ndays:\n  - \"01.01\": {title: \"\"}\n---\n", "a6.md:4: the title"));

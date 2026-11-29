@@ -69,16 +69,16 @@ days:
   - "25.12": {title: Nativity, fasting: no_fish}
   - "p-48..p-1": {apply_to: mon..fri, fasting: no_meat}
   - "p-48..p-1":
-      apply_to: [sat, sun]
+      apply_to: sat,sun
       fasting: no_dairy
 ```
 
 - **`title`** is the title of the day, like the plain string.
 - **`apply_to`** limits the days of a range (or of a single date) to some weekdays, the weekdays of
   the dates in the chosen calendar, so after the shift of `--old`: text such as `mon..fri` or `sat,sun`
-  (the syntax of the weekday rules in the [calendar file](dates.md)), or a list of them. Without it
+  (the syntax of the weekday rules in the [calendar file](dates.md)), always as one text. Without it
   a range applies to every day. In a one-line map (`{...}`) a comma ends a value, so a list of
-  weekdays needs quotes or a YAML list: `{apply_to: "sat,sun"}`. Without them `sun` would be an
+  weekdays needs quotes: `{apply_to: "sat,sun"}`. Without them `sun` would be an
   annotation without a value, which is an error.
 - **Anything else** (`fasting`, `note`, ...) is data, and is kept as JSON in `EntryDay::data`:
   maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked here; what it means is for the output that uses it. An

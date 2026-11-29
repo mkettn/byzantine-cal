@@ -97,22 +97,10 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
       if (key == "title") {
         entry_day.title = title(kv.second);
       } else if (key == "apply_to") {
-        entry_day.apply_to.clear();
-        auto add_weekdays = [&](const YAML::Node& n) {
-          std::string err;
-          if (n.IsScalar()) {
-            const Weekdays set = parse_weekday_key(n.Scalar(), err);
-            if (err.empty()) entry_day.apply_to.insert(set.begin(), set.end());
-          } else {
-            err = "weekdays must be text";
-          }
-          if (!err.empty()) fail(file, line_of(n, base), "apply_to: " + err);
-        };
-        if (kv.second.IsSequence())
-          for (const auto& n : kv.second) add_weekdays(n);
-        else
-          add_weekdays(kv.second);
-        if (entry_day.apply_to.empty()) fail(file, line_of(kv.first, base), "apply_to has no weekdays");
+        if (!kv.second.IsScalar()) fail(file, line_of(kv.second, base), "apply_to must be text, for example mon..fri or \"sat,sun\"");
+        std::string err;
+        entry_day.apply_to = parse_weekday_key(kv.second.Scalar(), err);
+        if (!err.empty()) fail(file, line_of(kv.second, base), "apply_to: " + err);
       } else if (kv.second.IsNull()) {
         fail(file, line_of(kv.first, base), "the annotation \"" + key + "\" has no value" +
                  (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
