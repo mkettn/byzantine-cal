@@ -42,17 +42,18 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
           {"days", std::move(days)}, {"months", std::move(months)}};
 }
 
-// The weeks of a month, Monday first, 7 cells each: every day of the month (the one of `rule_days`
-// if it has a rule) and null before the 1st and after the last day.
-nlohmann::json weeks_of(int year, unsigned month, const nlohmann::json& rule_days, const Language& language) {
+// The weeks of a month, Monday first: every day (the one of `rule_days` if it has a rule), null
+// before the 1st and after the last day.
+nlohmann::json weeks_of(int y, unsigned m, const nlohmann::json& rule_days, const Language& language) {
   using namespace std::chrono;
-  const year_month_day first{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{1}};
-  const year_month_day_last last{std::chrono::year{year}, month_day_last{std::chrono::month{month}}};
-  nlohmann::json weeks = nlohmann::json::array(), week(weekday{sys_days{first}}.iso_encoding() - 1, nullptr);
+  const unsigned length = static_cast<unsigned>(year_month_day_last{year{y}, month_day_last{month{m}}}.day());
+  const unsigned lead = weekday{sys_days{year{y} / month{m} / 1}}.iso_encoding() - 1;
+  nlohmann::json weeks = nlohmann::json::array();
+  nlohmann::json week(lead, nullptr);
   auto rule = rule_days.begin();
-  for (unsigned d = 1; d <= static_cast<unsigned>(last.day()); ++d) {
+  for (unsigned d = 1; d <= length; ++d) {
     if (rule != rule_days.end() && (*rule)["day"] == d) week.push_back(*rule++);
-    else week.push_back(day_json(year_month_day{std::chrono::year{year}, std::chrono::month{month}, std::chrono::day{d}}, language));
+    else week.push_back(day_json(year{y} / month{m} / day{d}, language));
     if (week.size() == 7) weeks.push_back(std::exchange(week, nlohmann::json::array()));
   }
   if (!week.empty()) {
@@ -62,12 +63,13 @@ nlohmann::json weeks_of(int year, unsigned month, const nlohmann::json& rule_day
   return weeks;
 }
 
-// The days with a fasting rule, and the weeks of their months: the `fasting` annotation of the last item on the day that has one.
+// The days with a fasting rule: the `fasting` annotation of the last item on the day that has one.
 class FastingBackend : public Backend {
  public:
   std::string name() const override { return "fasting"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+    // Each month also has its `weeks`.
     auto model = model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
       const EntryRef* winner = nullptr;
       for (const auto& ref : day.entries)

@@ -195,6 +195,18 @@ int main() {
     CHECK(!weeks[0][6].contains("fasting") && weeks[1][0]["date"] == "2026-02-02" && weeks[1][0]["weekday"] == 1);
     CHECK(weeks[4][0]["date"] == "2026-02-23" && weeks[4][0]["fasting"] == "no_meat" && weeks[4][5]["day"] == 28 && weeks[4][6].is_null());
     CHECK(j["months"][0]["weeks"].size() == 5 && j["months"][0]["weeks"][4][5]["day"] == 31);   // January 2026: Thursday to Saturday
+    auto weeks_in = [&](int year, const char* day) {   // the weeks of the month of an all-weekdays rule
+      bcal::YearCalendar y(year, 0);
+      y.add_entry(make_entry("R", "", {{D(day), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "x"}}}}));
+      return bcal::find_backend("fasting").model(y, lang())["months"][0]["weeks"];
+    };
+    const auto monday = weeks_in(2027, "10.02");                       // 28 days from a Monday: 4 full weeks
+    CHECK(monday.size() == 4 && monday[0][0]["day"] == 1 && monday[3][6]["day"] == 28 && monday[0][0]["date"] == "2027-02-01");
+    const auto leap = weeks_in(2028, "29.02");                         // 29 days from a Tuesday
+    CHECK(leap.size() == 5 && leap[0][0].is_null() && leap[0][1]["day"] == 1 && leap[4][1]["day"] == 29 && leap[4][1].contains("fasting"));
+    CHECK(leap[4][2].is_null());
+    const auto december = weeks_in(2025, "31.12");                     // ends on a Wednesday
+    CHECK(december.size() == 5 && december[4][2]["day"] == 31 && december[4][3].is_null());
     const auto html = text_of("fasting", "fasting.html.inja", c);
     CHECK(html.find("<!DOCTYPE html>\n<html>\n") == 0 && html.find("<h1>2026</h1>\n<p>Pascha: 2026-04-12</p>\n<h2>January</h2>\n") != std::string::npos);
     CHECK(html.find("<tr><td>2026-01-07</td><td>Wednesday</td><td>no_oil</td><td>Later</td></tr>\n") != std::string::npos);

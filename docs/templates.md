@@ -49,13 +49,15 @@ The data of a template are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` 
 (the months that have a day with a rule, each with `number`, `name`, its `days` and its `weeks`).
 
 `weeks` is the month as a grid: a list of weeks, Monday first, each a list of 7 cells. A cell is a
-day of the month, with the fields above (and `fasting` and `label` if it has a rule), or `null`
+day of the month with its [fields](#days) (and `fasting` and `label` if it has a rule), or `null`
 before the 1st and after the last day. So a calendar page is a loop over the weeks and one over
-their cells, where `%% if cell` tells the days from the padding.
+their cells, where `%% if cell` tells the days from the padding and `existsIn(cell, "fasting")` the
+days with a rule (`cell.fasting` is an error on a day without one). Only the months with a rule have
+`weeks`.
 
 ## The events backend
 
-The data are the same, but the days are the ones with entries, and a day has the list `entries`.
+The data are the same (but `months` have no `weeks`), but the days are the ones with entries, and a day has the list `entries`.
 Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
 [Configuration](configuration.md#the-project-file)). An entry has:
 
