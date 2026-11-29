@@ -13,12 +13,12 @@ makes the text of any format of it. Without a `file` the output is written to th
 
 | Backend | Data | Shipped templates |
 |---|---|---|
-| `fasting` | The days with a fasting rule. | `fasting.html.inja` and `fasting.md.inja`: a table for each month. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule, with the rule as its summary. |
+| `fasting` | The days with a fasting rule. | `fasting.html.inja` and `fasting.md.inja`: a table for each month. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 
-The descriptions of the entries are Markdown. `events.md.inja` writes them as they are, the other
-templates as text: `events.html.inja` escapes them and does not render the Markdown, and the
-iCalendar templates have the text in the description of the event.
+The descriptions of the entries are Markdown, and only the events templates show them.
+`events.md.inja` writes them as they are, `events.html.inja` escapes them and does not render the
+Markdown, and `events.ics.inja` puts the text in the description of the event.
 
 A template that uses data its backend does not have is an error. To change an output, copy its
 template, edit the copy and put its directory first in `template_dir`.
