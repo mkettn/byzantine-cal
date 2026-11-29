@@ -1,7 +1,5 @@
 #include "byzantine_cal_config.h"
 
-#include <charconv>
-
 #include <yaml-cpp/yaml.h>
 
 
@@ -76,7 +74,7 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
         OutputSpec output;
         for (const auto& kv : item) {
           const std::string key = kv.first.IsScalar() ? kv.first.Scalar() : "";
-          if (key != "backend" && key != "template" && key != "file" && key != "line_mode" && key != "fold")
+          if (key != "backend" && key != "template" && key != "file" && key != "line_mode")
             throw ConfigError(location(file, kv.first) + "unknown key of an output" +
                               (kv.first.IsScalar() ? " \"" + key + "\"" : ""));
           if (!kv.second.IsScalar() || kv.second.Scalar().empty())
@@ -92,12 +90,6 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
             if (value != "preserve" && value != "cr" && value != "crlf" && value != "lf")
               throw ConfigError(location(file, kv.second) + "line_mode must be preserve, cr, crlf or lf");
             output.line_mode = value;
-          } else {
-            int octets = 0;
-            const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), octets);
-            if (ec != std::errc() || end != value.data() + value.size() || octets < 2)
-              throw ConfigError(location(file, kv.second) + "fold must be a number of octets, 2 or more");
-            output.fold = octets;
           }
         }
         if (output.backend.empty() || output.template_file.empty())

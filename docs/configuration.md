@@ -21,7 +21,7 @@ entries:               # files and directories with entries
   - fasting.yaml
 outputs:               # what to generate
   - {backend: fasting, template: fasting.html.inja}
-  - {backend: events, template: events.ics.inja, file: events-$year.ics, line_mode: crlf, fold: 75}
+  - {backend: events, template: events.ics.inja, file: events-$year.ics, line_mode: crlf}
 ```
 
 | Option | Meaning |
@@ -30,7 +30,7 @@ outputs:               # what to generate
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
 | `entries` | A list of files and directories with [entries](entries.md), in this order. |
-| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `line_mode` (`preserve`, `cr`, `crlf` or `lf`) and `fold` (a number of octets) change the lines of the text, see [Templates](templates.md#line-ends-and-folding). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
+| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `line_mode` (`preserve`, `cr`, `crlf` or `lf`) changes the line ends of the text, see [Templates](templates.md#line-ends). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
 
 Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
 the project file, as it was given (a symlink is not followed). The first directory that has the

@@ -144,8 +144,7 @@ int main(int argc, char** argv) {
 
     const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
     for (const auto& output : outputs) {
-      auto text = bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language);
-      if (output.spec->fold) text = bcal::fold_lines(text, static_cast<size_t>(*output.spec->fold));
+      const auto text = bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language);
       files.emplace_back(directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode));
     }
   } catch (const bcal::ConfigFileError& e) {

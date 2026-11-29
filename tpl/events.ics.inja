@@ -8,9 +8,9 @@ BEGIN:VEVENT
 UID:{{ day.date_basic }}-{{ loop.index1 }}@byzantine-cal
 DTSTAMP:{{ day.date_basic }}T000000Z
 DTSTART;VALUE=DATE:{{ day.date_basic }}
-SUMMARY:{{ escape_ics(e.summary) }}
+{{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}
 %% if e.description != ""
-DESCRIPTION:{{ escape_ics(e.description) }}
+{{ fold("DESCRIPTION:" + escape_ics(e.description), 75) }}
 %% endif
 END:VEVENT
 %% endfor

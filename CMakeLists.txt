@@ -85,7 +85,7 @@ if(BUILD_TESTING)
                 "## January.+### 2026-01-19, Monday.+#### Theophany.+The \\*baptism\\* of the Lord.")
   bcal_generate(gen_events_ics "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics
                 "DTSTART;VALUE=DATE:20260119.+SUMMARY:Theophany.+DESCRIPTION:The \\*baptism")
-  # The line ends of an output: the template's (preserve), or cr, crlf, lf; and folding of long lines.
+  # The line ends of an output: the template's (preserve), or cr, crlf, lf; and fold() in a template.
   string(ASCII 13 CR)
   # The bytes are checked as hex digits: 0d is CR and 0a is LF, and a pair is a byte.
   function(bcal_bytes name config file present absent)
@@ -97,9 +97,10 @@ if(BUILD_TESTING)
   bcal_bytes(line_mode_lf ics-lf.yaml events.ics "^(..)*0a" "^(..)*0d")
   bcal_bytes(line_mode_cr ics-cr.yaml events.ics "^(..)*0d" "^(..)*0a")
   bcal_bytes(line_mode_preserve preserve.yaml events.txt "^(..)*0a" "^(..)*0d")   # the template has LF
-  bcal_generate(line_fold "${OLD}|${CFG}/ics-fold.yaml" 0 "" events.ics "DTSTAMP:20260119T000${CR}\n 000Z${CR}\n")
-  # folding keeps the line ends of the template
-  bcal_bytes(line_fold_preserve fold-preserve.yaml events.txt "^(..)*0a20" "^(..)*0d")
+  # fold() in the iCalendar template: a CRLF and a space in the long description, whole characters
+  bcal_bytes(fold_crlf ics-long.yaml events.ics "^(..)*0d0a20" "^(..)*([^0].|.[^d])0a")   # no LF without a CR before it
+  bcal_generate(fold_text "${OLD}|${CFG}/ics-long.yaml" 0 "" events.ics "DESCRIPTION:This description is much longer than seventy-five octets.. so t${CR}\n he folding of the template")
+  bcal_bytes(fold_preserve ics-long-preserve.yaml events.txt "^(..)*0a20" "^(..)*0d")   # the template has LF
   bcal_generate(gen_not_old "--year=2026|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-06, Tuesday.+#### Theophany")
   # Languages: the project says en_US, --lang=<name> uses the file <name>.yaml in a lang_dir.
   bcal_generate(lang_english "${OLD}|${CFG}/bcal.yaml" 0 "" events.md "Pascha: 2026-04-12.+## January.+Monday.+Nicholas ..en" "Nikolaus")
@@ -120,7 +121,6 @@ if(BUILD_TESTING)
   # The outputs of the project
   bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use fasting or events.")
   bcal_expect_args(output_bad_line_mode "${OLD}|${CFG}/bad-line-mode.yaml" 1 "bad-line-mode.yaml:5: line_mode must be preserve, cr, crlf or lf")
-  bcal_expect_args(output_bad_fold "${OLD}|${CFG}/bad-fold.yaml" 1 "fold must be a number of octets, 2 or more")
   bcal_expect_args(output_none "${OLD}|${CFG}/no-outputs.yaml" 1 "no outputs to generate")
   bcal_expect_args(output_clash "${OLD}|-o|${OUT}/clash|${CFG}/clash.yaml" 1 "two outputs are written to same.md")
   bcal_expect_args(output_unknown_name "${OLD}|${CFG}/bad-name.yaml" 1 "unknown name after \\$ in x-\\$nope.md")

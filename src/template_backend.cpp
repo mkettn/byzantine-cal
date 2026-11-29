@@ -110,6 +110,11 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     env.add_callback("escape_html", 1, [](inja::Arguments& args) {
       return escape_html(args.at(0)->get<std::string>());
     });
+    env.add_callback("fold", 2, [](inja::Arguments& args) {
+      const int octets = args.at(1)->get<int>();
+      if (octets < 2) throw std::invalid_argument("fold: the line length must be 2 or more");
+      return fold_lines(args.at(0)->get<std::string>(), static_cast<size_t>(octets));
+    });
     env.add_callback("escape_ics", 1, [](inja::Arguments& args) {
       return escape_ics(args.at(0)->get<std::string>());
     });

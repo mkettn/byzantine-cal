@@ -86,6 +86,10 @@ program adds:
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
 - **`escape_ics(text)`** escapes `\`, `;`, `,` and newlines for an iCalendar text value.
+- **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
+  on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
+  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}`.
+  The line ends stay the ones of the text, and `line_mode` changes them afterwards.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
 - **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind, and
@@ -113,10 +117,10 @@ renders the text of a template with the model of a backend (`TemplateError` if t
 ```cpp
 const bcal::Backend& backend = bcal::find_backend("events");
 std::string text = bcal::generate(backend, bcal::read_template(path), calendar, language);
-text = bcal::apply_line_mode(bcal::fold_lines(text, 75), "crlf");
+text = bcal::apply_line_mode(text, "crlf");
 ```
 
 `read_template()` (`src/template_backend.h`) reads the template file (`TemplateFileError` if it
-cannot), and `render_template()` renders a template text with any JSON. `fold_lines()` and
-`apply_line_mode()` are the `fold` and `line_mode` of an output. A new backend is a class that
+cannot), and `render_template()` renders a template text with any JSON. `apply_line_mode()` is the
+`line_mode` of an output, and `fold_lines()` is the template function `fold`. A new backend is a class that
 builds the model of the days it shows.

@@ -131,6 +131,9 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ 1 / 0 }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown() }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
+    // fold(text, octets) in a template
+    CHECK(render("{{ fold(\"abcdefgh\", 5) }}") == "abcde\n fgh" && render("{{ fold(\"SUMMARY:\" + escape_ics(x), 8) }}", {{"x", "a,b"}}) == "SUMMARY:\n a\\,b");
+    CHECK(throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\", 1) }}"); }) && throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\") }}"); }));
     // templates are read from files
     const std::string list = std::string(BCAL_TEST_TPL_DIR) + "/list.txt.inja";
     CHECK(bcal::read_template(list) == "{{ year }};{{ pascha }}\n");
@@ -283,17 +286,17 @@ int main() {
     for (const char* bad : {"entries: e\n", "entries: [[a]]\n", "entries: ['']\n", "outputs: x\n", "outputs: [x]\n",
                             "outputs: [{backend: a}]\n", "outputs: [{template: a}]\n", "outputs: [{backend: a, template: b, x: c}]\n",
                             "outputs: [{backend: a, template: ''}]\n", "outputs: [{backend: a, template: [b]}]\n",
-                            "outputs: [{backend: a, template: b, line_mode: dos}]\n", "outputs: [{backend: a, template: b, fold: 1}]\n",
-                            "outputs: [{backend: a, template: b, fold: x}]\n", "outputs: [{backend: a, template: b, fold: 75x}]\n", "outputs: [{backend: a, format: b}]\n",
+                            "outputs: [{backend: a, template: b, line_mode: dos}]\n",
+                            "outputs: [{backend: a, template: b, fold: 75}]\n", "outputs: [{backend: a, format: b}]\n",
                             "entries: [a]\nentries: [b]\n"})
       CHECK(kind(bad) == 1);
     {
       const bcal::ByzantineCalConfig p(write("p/proj.yaml",
           "entries: [entries, /abs/saints.yaml, ../shared]\noutputs:\n  - {backend: fasting, template: fasting.html.inja}\n"
-          "  - {backend: events, template: events.ics.inja, file: 'events-$year.ics', line_mode: crlf, fold: 75}\n"));
+          "  - {backend: events, template: events.ics.inja, file: 'events-$year.ics', line_mode: crlf}\n"));
       CHECK(p.entry_paths() == std::vector<std::filesystem::path>({dir / "p/entries", "/abs/saints.yaml", dir / "shared"}));
       CHECK(p.outputs().size() == 2 && p.outputs()[0].backend == "fasting" && p.outputs()[0].template_file == "fasting.html.inja" && !p.outputs()[0].file);
-      CHECK(p.outputs()[0].line_mode == "preserve" && !p.outputs()[0].fold && p.outputs()[1].line_mode == "crlf" && p.outputs()[1].fold == 75);
+      CHECK(p.outputs()[0].line_mode == "preserve" && p.outputs()[1].line_mode == "crlf");
       CHECK(p.outputs()[1].backend == "events" && p.outputs()[1].file == "events-$year.ics");
       CHECK(bcal::ByzantineCalConfig(write("none2.yaml", "language: x\n")).entry_paths().empty());
     }
