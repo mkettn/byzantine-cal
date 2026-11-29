@@ -194,6 +194,12 @@ int main() {
     CHECK(cal["year"] == 2026 && cal["pascha"] == "2026-04-12" && cal["months"].size() == 12);
     const auto& feb = cal["months"][1];                                // Sunday to Saturday, 28 days
     CHECK(cal["days"].size() == j["days"].size() && cal["months"][3]["days"].size() == j["months"][3]["days"].size());   // as in `fasting`
+    bool same = true;                                                  // the days of `fasting`, in the months of `calendar`
+    for (const auto& month : j["months"])
+      same = same && month["days"].size() == cal["months"][month["number"].get<unsigned>() - 1]["days"].size();
+    for (size_t i = 0; i < j["days"].size(); ++i)
+      for (const char* key : {"date", "fasting", "label"}) same = same && j["days"][i][key] == cal["days"][i][key];
+    CHECK(same);
     CHECK(feb["days"].size() == 5 && feb["days"][0]["date"] == "2026-02-23" && feb["days"][0]["fasting"] == "no_meat" && feb["days"][0]["label"] == "Rules");
     CHECK(cal["months"][4]["days"].empty() && cal["months"][4]["weeks"].size() == 5);   // May: a grid, but no rule
     CHECK(cal["days"][0]["date"] == "2026-01-07" && cal["days"][0]["fasting"] == "no_oil" && cal["days"][0]["label"] == "Later");

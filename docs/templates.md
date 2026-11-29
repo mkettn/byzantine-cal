@@ -74,14 +74,15 @@ entry of the calendar counts, so use the `filter` of the output to select the en
 
 A day has the list `entries` of the events backend, `data`, the annotations of all items on the day in
 one map (the later item wins per key, a key as a whole), and `fasting` and `label` if it has a rule, as
-in the [fasting backend](#the-fasting-backend). The shipped fasting templates work with this
-backend if every day of the entries that are left has a rule, for example with `filter: {type: fasting}`.
+in the [fasting backend](#the-fasting-backend). `fasting.ics.inja` gives the same output with this backend if every day of the entries that are left
+has a rule, for example with `filter: {type: fasting}`. `fasting.md.inja` and `fasting.html.inja` also
+show a heading and an empty table for each month without days.
 
 Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
 cells. A cell is a day, with or without entries, or `null` before the 1st and after the last day. A
 calendar page is a loop over the weeks and one over their cells, where `%% if cell` tells the days from
 the padding. A cell with entries is the same day as in `days`. In a template, `cell.data.fasting` is the
-rule of a day, `existsIn(cell.data, "fasting")` tells the days with one, and any other annotation is in
+rule of a day (as it is in the entry: a value that is not text is not JSON text), `existsIn(cell.data, "fasting")` tells the days with one, and any other annotation is in
 `data` as well.
 
 The `filter` (see [Configuration](configuration.md#the-project-file)) matches the fields of the header

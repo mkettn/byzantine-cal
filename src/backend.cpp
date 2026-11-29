@@ -88,9 +88,8 @@ class EventsBackend : public Backend {
   }
 };
 
-// The days with entries in `days` and `months[].days`, and the month grids: all months, with the weeks
-// of Monday first and 7 cells each, null before the 1st and after the last day. A day has its entries
-// and their merged data, and `fasting` and `label` if it has a rule.
+// The days with entries, and all months as grids: weeks of 7 cells, Monday first, null before the 1st
+// and after the last day. A day has its entries, their merged data, and `fasting` and `label` if it has a rule.
 class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
