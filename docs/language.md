@@ -17,7 +17,7 @@ The value is not checked and the environment (`LANG`, `LC_ALL`, ...) is not look
 is simply the name of a file: `language: foobar` uses `foobar.yaml` from the first `lang_dir` that
 has it. It is an error if there is no such file, and also if no language is set.
 
-The installed configuration sets `en_US` and installs the languages `en_US`, `de_DE` and `de_AT`.
+The example configuration sets `en_US`, and the languages `en_US`, `de_DE` and `de_AT` are installed.
 Names like `de_DE` are only a convention.
 
 ## A language file

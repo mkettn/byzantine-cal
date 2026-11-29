@@ -8,7 +8,7 @@ with templates.
 - `src/` the code: the library (`bcal`) and `main.cpp`, the command line
 - `tpl/` templates (inja), one per output format
 - `lang/` language files: translations of the generated files
-- `config/` the configuration that is installed with the program
+- `config/` the example configuration that is installed with the program
 - `docs/` the documentation, the one place for it
 - `cmake/` one `Find<lib>.cmake` per dependency: an installed copy, else FetchContent
 - `tests/` `test_main.cpp` (unit tests), fixtures, and the scripts of the command line tests (registered in `CMakeLists.txt`)

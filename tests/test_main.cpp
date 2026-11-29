@@ -358,6 +358,7 @@ int main() {
     fs::create_directories(dir / "a" / "tpl" / "dirname");
     fs::create_directories(dir / "b");
     auto write = [&](const char* name, const std::string& text) {
+      fs::create_directories((dir / name).parent_path());
       std::ofstream(dir / name) << text;
       return dir / name;
     };
@@ -403,6 +404,28 @@ int main() {
                             "template_dir: [a]\n---\ntemplate_dir: [b]\n", "lang_dir: lang\n", "lang_dir: [[a]]\n",
                             "lang_dir: [a]\nlang_dir: [b]\n", "language: [de]\n", "language:\n", "language: de_DE\nlanguage: en\n"})
       CHECK(kind(bad) == 1);
+    for (const char* bad : {"entries: e\n", "entries: [[a]]\n", "entries: ['']\n", "outputs: x\n", "outputs: [x]\n",
+                            "outputs: [{backend: a}]\n", "outputs: [{format: a}]\n", "outputs: [{backend: a, format: b, x: c}]\n",
+                            "outputs: [{backend: a, format: ''}]\n", "outputs: [{backend: a, format: [b]}]\n",
+                            "entries: [a]\nentries: [b]\n"})
+      CHECK(kind(bad) == 1);
+    {
+      const bcal::ByzantineCalConfig p(write("p/proj.yaml",
+          "entries: [entries, /abs/saints.yaml, ../shared]\noutputs:\n  - {backend: fasting, format: html}\n"
+          "  - {backend: events, format: ics, file: 'events-$year.ics'}\n"));
+      CHECK(p.entry_paths() == std::vector<std::filesystem::path>({dir / "p/entries", "/abs/saints.yaml", dir / "shared"}));
+      CHECK(p.outputs().size() == 2 && p.outputs()[0].backend == "fasting" && p.outputs()[0].format == "html" && !p.outputs()[0].file);
+      CHECK(p.outputs()[1].backend == "events" && p.outputs()[1].file == "events-$year.ics");
+      CHECK(bcal::ByzantineCalConfig(write("none2.yaml", "language: x\n")).entry_paths().empty());
+    }
+    auto message = [&](const std::function<void()>& f) {
+      try { f(); } catch (const bcal::ConfigError& e) { return std::string(e.what()); }
+      return std::string();
+    };
+    CHECK(message([&] { bcal::ByzantineCalConfig(write("p2.yaml", "language: x\nentries: e\n")); }).find("p2.yaml:2: entries must be") != std::string::npos);
+    CHECK(bcal::ByzantineCalConfig(write("e1.yaml", "entries: []\noutputs: []\n")).outputs().empty());
+    for (const char* bad : {"outputs: [{backend: ~, format: a}]\n", "outputs: [{backend: a, format: b, file: ''}]\n"})
+      CHECK(kind(bad) == 1);
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig(dir / "nope.yaml"); }));
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig{dir}; }));   // a directory
     try {
@@ -426,14 +449,12 @@ int main() {
     CHECK(throws<bcal::ConfigFileError>([&] { c.find_language_file("de_DE"); }));        // no lang_dir
     CHECK(bcal::ByzantineCalConfig(write("o.yaml", "language: any thing!\n")).language() == "any thing!");
 
-    // which file: -C, else bcal.yaml in the working directory, else the installed one
-    const std::string installed = (dir / "a" / "bcal.yaml").string();
+    // which file: -C, else bcal.yaml in the working directory
     fs::current_path(dir / "a");                                              // has a bcal.yaml
-    CHECK(bcal::ByzantineCalConfig::find_file(std::nullopt, "/no/such/file") == "bcal.yaml");
-    CHECK(bcal::ByzantineCalConfig::find_file(std::string("given.yaml"), installed) == "given.yaml");
+    CHECK(bcal::ByzantineCalConfig::find_file(std::nullopt) == "bcal.yaml");
+    CHECK(bcal::ByzantineCalConfig::find_file(std::string("given.yaml")) == "given.yaml");
     fs::current_path(dir / "b");                                              // has none
-    CHECK(bcal::ByzantineCalConfig::find_file(std::nullopt, installed) == installed);
-    CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig::find_file(std::nullopt, "/no/such/file"); }));
+    CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig::find_file(std::nullopt); }));
     // something unusable named bcal.yaml is not skipped, it is reported when it is read
     fs::create_directories(dir / "c" / "bcal.yaml");                          // a directory
     fs::create_directories(dir / "d");
@@ -442,7 +463,7 @@ int main() {
     fs::create_symlink("nowhere.yaml", dir / "e" / "bcal.yaml");              // a dangling symlink
     for (const char* sub : {"c", "d", "e"}) {
       fs::current_path(dir / sub);
-      const auto found = bcal::ByzantineCalConfig::find_file(std::nullopt, installed);
+      const auto found = bcal::ByzantineCalConfig::find_file(std::nullopt);
       CHECK(found == "bcal.yaml");
       CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig{found}; }));
     }

@@ -1,6 +1,0 @@
-# See docs/configuration.md. Names are absolute or relative to the directory of this file.
-template_dir:
-  - tpl
-lang_dir:
-  - lang
-language: en_US

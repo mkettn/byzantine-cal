@@ -15,9 +15,6 @@ find_package(docopt REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(inja REQUIRED)
 
-# The installed config.yaml is looked for under the install prefix (see the README).
-set(BCAL_CONFIG_FILE "${CMAKE_INSTALL_PREFIX}/lib/byzantine-cal/config.yaml")
-
 add_library(bcal STATIC src/day.cpp src/pascha.cpp
             src/year_calendar.cpp src/calendar_loader.cpp
             src/template_backend.cpp src/byzantine_cal_config.cpp
@@ -29,12 +26,11 @@ target_compile_options(bcal PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(byzantine-cal src/main.cpp)
 target_link_libraries(byzantine-cal PRIVATE bcal docopt_s)
-target_compile_definitions(byzantine-cal PRIVATE BCAL_VERSION="${PROJECT_VERSION}"
-                           BCAL_CONFIG_FILE="${BCAL_CONFIG_FILE}")
+target_compile_definitions(byzantine-cal PRIVATE BCAL_VERSION="${PROJECT_VERSION}")
 target_compile_options(byzantine-cal PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS byzantine-cal RUNTIME DESTINATION bin)
-install(FILES config/config.yaml DESTINATION lib/byzantine-cal)
+install(FILES config/example.yaml DESTINATION share/doc/byzantine-cal)
 install(DIRECTORY tpl/ DESTINATION lib/byzantine-cal/tpl)
 install(DIRECTORY lang/ DESTINATION lib/byzantine-cal/lang)
 
@@ -116,15 +112,11 @@ if(BUILD_TESTING)
   # en_US.yaml falls back to de_XX which falls back to en_US: read only once, with a warning
   bcal_expect_args(lang_circular_fallback "--year=2026|--old|-C|${CFG}/circular.yaml|${NATIVITY}" 0 "## January.+already read")
   bcal_expect_args(lang_file_invalid "--year=2026|--old|-C|${CFG}/bad-lang.yaml|${NATIVITY}" 1 "en_US.yaml:1: months must be a list of 12 names")
-  # Without -C and bcal.yaml the program uses the installed config.yaml.
-  add_test(NAME default_config
-           COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal> -DCONFIG=${BCAL_CONFIG_FILE}
-                   -DYAML=${NATIVITY} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/default_config.cmake)
   # The configuration file: bcal.yaml in the working directory, -C wins over it.
-  # (tests/config/cwd has its own template, so an installed config would give other output)
   bcal_expect_args(config_in_working_dir "--year=2026|${NATIVITY}" 0 "cwd template 2026" ${CFG}/cwd)
   bcal_expect_args(config_option_wins "--year=2026|-C|${CFG}/no-template.yaml|${NATIVITY}" 2
                    "cannot find the template markdown.inja in the template_dir of ${CFG}/no-template.yaml" ${CFG}/cwd)
+  bcal_expect_args(config_none "--year=2026|${NATIVITY}" 2 "no configuration file found: use -C or put bcal.yaml" ${CMAKE_CURRENT_SOURCE_DIR}/tests/year)
   bcal_expect_args(config_missing "--year=2026|-C|${CFG}/nope.yaml|${NATIVITY}" 2 "cannot read configuration file")
   bcal_expect_args(config_invalid "--year=2026|-C|${CFG}/invalid.yaml|${NATIVITY}" 1 "invalid.yaml:1: template_dir must be a list")
   bcal_expect_args(config_without_year "-C|${CFG}/bcal.yaml|${NATIVITY}" 3 "need --year")
