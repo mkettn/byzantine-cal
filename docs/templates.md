@@ -71,15 +71,15 @@ The data are `year`, `offset_days`, `pascha`, `ui` and `months`: all 12 months, 
 `name` and `weeks`. `weeks` is the month as a grid: a list of weeks, Monday first, each a list of 7
 cells. A cell is a [day](#days) with the list `entries` of the [events backend](#the-events-backend),
 also if it is empty, and `data`: the annotations of all items on the day in one map, where the later
-item wins per key (`cell.data.fasting`, and `existsIn(cell.data, "fasting")` for the days with a
+item wins per key, a key as a whole (`cell.data.fasting`, and `existsIn(cell.data, "fasting")` for the days with a
 rule). A cell is `null` before the 1st and after the last day. A calendar page is a loop over the
 weeks and one over their cells, where `%% if cell` tells the days from the padding.
 
 To show only some of the entries, use the `filter` of the output (see
 [Configuration](configuration.md#the-project-file)). It matches the fields of the header of an
 entry, not the annotations of its days: with `filter: {type: fasting}` the calendar has the entries
-of the type `fasting`. The `fasting` backend takes the last rule of a day. Here `data` has it, and
-`entries` has all items of the day.
+of the type `fasting`. The `fasting` backend takes the last rule of a day. So `cell.data.fasting` is
+that rule, and `entries` has all items of the day.
 
 ## Days
 
