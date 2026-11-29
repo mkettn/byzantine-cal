@@ -202,7 +202,8 @@ int main() {
     const auto ej = bcal::find_backend("events").model(e, lang());
     CHECK(ej["days"].size() == 2 && ej["months"].size() == 1 && ej["months"][0]["days"].size() == 2);
     const auto& first = ej["days"][0]["entries"];
-    CHECK(first.size() == 1 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
+    CHECK(first.size() == 2 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
+    CHECK(first[1]["name"] == "Rules" && first[1]["type"] == "fasting" && first[0]["fields"].is_object());   // nothing is left out
     CHECK(first[0]["summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["summary"] == "Nicholas");
     CHECK(first[0]["description"] == "Bishop of *Myra*.\nMore." && first[0]["data"].is_object());
     const auto md = text_of("events", "events.md.inja", e);
@@ -214,7 +215,7 @@ int main() {
     CHECK(ics.find("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") == 0 && ics.rfind("END:VCALENDAR\r\n") == ics.size() - 15);
     CHECK(ics.find("BEGIN:VEVENT\r\nUID:20260107-1@byzantine-cal\r\nDTSTAMP:20260107T000000Z\r\nDTSTART;VALUE=DATE:20260107\r\n"
                    "SUMMARY:Nicholas: Feast\\, day\r\nDESCRIPTION:Bishop of *Myra*.\\nMore.\r\nEND:VEVENT\r\n") != std::string::npos);
-    CHECK(ics.find("SUMMARY:Nicholas\r\nDESCRIPTION") != std::string::npos && ics.find("fasting") == std::string::npos);
+    CHECK(ics.find("SUMMARY:Nicholas\r\nDESCRIPTION") != std::string::npos && ics.find("SUMMARY:Rules\r\n") != std::string::npos);
     // a backend serves any template, and the names are checked
     CHECK(throws<bcal::TemplateError>([&] { text_of("fasting", "events.md.inja", c); }));   // data the backend does not have
     CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));
@@ -309,6 +310,17 @@ int main() {
     CHECK(bcal::ByzantineCalConfig(write("e1.yaml", "entries: []\noutputs: []\n")).outputs().empty());
     for (const char* bad : {"outputs: [{backend: ~, template: a}]\n", "outputs: [{backend: a, template: b, file: ''}]\n"})
       CHECK(kind(bad) == 1);
+    for (const char* bad : {"outputs: [{backend: a, template: b, filter: x}]\n", "outputs: [{backend: a, template: b, filter: [x]}]\n",
+                            "outputs: [{backend: a, template: b, filter: {type: []}}]\n", "outputs: [{backend: a, template: b, filter: {type: {x: y}}}]\n",
+                            "outputs: [{backend: a, template: b, filter: {type: [[x]]}}]\n", "outputs: [{backend: a, template: b, filter: {'': x}}]\n"})
+      CHECK(kind(bad) == 1);
+    {
+      const bcal::ByzantineCalConfig f(write("f.yaml", "outputs:\n  - {backend: a, template: b}\n"
+          "  - {backend: a, template: b, filter: {type: saint, kind: [x, y], empty: ''}}\n"));
+      CHECK(f.outputs()[0].filter.empty() && f.outputs()[1].filter.size() == 3);
+      CHECK(f.outputs()[1].filter.at("type") == std::vector<std::string>({"saint"}) && f.outputs()[1].filter.at("kind") == std::vector<std::string>({"x", "y"}));
+      CHECK(f.outputs()[1].filter.at("empty") == std::vector<std::string>({""}));
+    }
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig(dir / "nope.yaml"); }));
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig{dir}; }));   // a directory
     try {
@@ -352,6 +364,26 @@ int main() {
     CHECK(throws<bcal::ConfigFileError>([&] { names({sb.dir / "nope.yaml"}); }));
     sb.write("h.yml", "name: H\ndays: [\"05.01\"]\n");
     CHECK(throws<std::invalid_argument>([&] { names({sb.dir / "h.yml"}); }));   // not .md or .yaml
+  }
+
+  // --- the fields of an entry and filters
+  {
+    Sandbox sb;
+    const auto a = load_one(sb.write("a.md", "---\nname: A\ntype: saint\nrank: great\ntags: [x, y]\nmore: {k: v}\ndays: [\"01.01\"]\n---\n"));
+    CHECK(a.fields == nlohmann::json::parse(R"({"name":"A","type":"saint","rank":"great","tags":["x","y"],"more":{"k":"v"}})"));
+    auto m = [&](const bcal::EntryFilter& f) { return bcal::matches(a, f); };
+    CHECK(m({}) && m({{"type", {"saint"}}}) && m({{"type", {"event", "saint"}}}) && m({{"rank", {"great"}}, {"type", {"saint"}}}));
+    CHECK(!m({{"type", {"event"}}}) && !m({{"nope", {"x"}}}) && !m({{"rank", {"great"}}, {"type", {"event"}}}));
+    CHECK(m({{"tags", {"y"}}}) && !m({{"tags", {"z"}}}) && !m({{"more", {"v"}}}) && !m({{"name", {"a"}}}));   // a list: one item; a map: never; case matters
+    const auto no_type = load_one(sb.write("n.md", "---\nname: N\ndays: [\"01.01\"]\n---\n"));
+    CHECK(bcal::matches(no_type, {}) && !bcal::matches(no_type, {{"type", {"saint"}}}));
+    const bool bad = [&] {
+      try { load_one(sb.write("b.md", "---\nname: B\nx: {? {a: 1} : 2}\ndays: [\"01.01\"]\n---\n")); } catch (const std::invalid_argument& e) {
+        return std::string(e.what()).find("b.md:3: the field \"x\" has a name that is not text") != std::string::npos;
+      }
+      return false;
+    }();
+    CHECK(bad);
   }
 
   // --- languages

@@ -30,7 +30,19 @@ outputs:               # what to generate
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
 | `entries` | A list of files and directories with [entries](entries.md), in this order. |
-| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `line_mode` (`preserve`, `crlf` or `lf`) changes the line ends of the text, see [Templates](templates.md#line-ends). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
+| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `filter` limits the entries of the output, see below. `line_mode` (`preserve`, `crlf` or `lf`) changes the line ends of the text, see [Templates](templates.md#line-ends). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
+
+The `filter` of an output is a map of fields of the header of an entry and the values they must
+have. An entry is in the output if every field of the filter is in its header, with one of the values
+(a value, or a list of values). A field that is a list matches if one of its items does. Without a
+filter every entry is in the output, so no entry type is special: rules for fasting can be in the
+entry of a saint, if you like.
+
+```yaml
+outputs:
+  - {backend: events, template: events.md.inja, filter: {type: [saint, event]}}
+  - {backend: events, template: events.md.inja, file: great.md, filter: {rank: great}}
+```
 
 Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
 the project file, as it was given (a symlink is not followed). The first directory that has the

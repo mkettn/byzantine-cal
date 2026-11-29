@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,8 +25,16 @@ struct Entry {
   std::string lang;         // the language of the entry, empty without one
   std::string description;  // the Markdown after the header, empty in a .yaml file
   std::vector<EntryDay> days;
+  nlohmann::json fields = nlohmann::json::object();  // all fields of the header but the days
   std::filesystem::path file;
 };
+
+// Field name -> the values that are accepted.
+using EntryFilter = std::map<std::string, std::vector<std::string>>;
+
+// Whether every field of the filter is in the header of the entry with one of its values. A field
+// that is a list matches if one of its items does. An empty filter matches every entry.
+bool matches(const Entry& entry, const EntryFilter& filter);
 
 // The entries of a file: a .md file has one entry, a .yaml file one for each YAML document.
 // Throws std::invalid_argument, with the line, for an invalid file and ConfigFileError if it

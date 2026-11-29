@@ -47,7 +47,8 @@ The data of a template are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` 
 ## The events backend
 
 The data are the same, but the days are the ones with entries, and a day has the list `entries`.
-Entries of the type `fasting` are left out. An entry has:
+Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
+[Configuration](configuration.md#the-project-file)). An entry has:
 
 | Name | Content |
 |---|---|
@@ -57,6 +58,7 @@ Entries of the type `fasting` are left out. An entry has:
 | `summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
 | `description` | The text after the header of a `.md` entry, which is Markdown. |
 | `data` | The annotations of the item, as a map. |
+| `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
 
 ## Days
 

@@ -100,6 +100,13 @@ if(BUILD_TESTING)
   bcal_bytes(fold_crlf ics-long.yaml events.ics "^(..)*0d0a20" "^(..)*([^0].|.[^d])0a")   # no LF without a CR before it
   bcal_generate(fold_text "${OLD}|${CFG}/ics-long.yaml" 0 "" events.ics "DESCRIPTION:This description is much longer than seventy-five octets.. so t${CR}\n he folding of the template")
   bcal_bytes(fold_preserve ics-long-preserve.yaml events.txt "^(..)*0a20" "^(..)*0d")   # the template has LF
+  # The filter of an output: nothing is filtered without one, and any field of the header can be used.
+  bcal_generate(filter_none "${OLD}|${CFG}/filter-none.yaml" 0 "" events.md "Fasting rules: Nativity.+Theophany.+Nicholas of Myra")
+  bcal_generate(filter_type "${OLD}|${CFG}/filter-type.yaml" 0 "" events.md "#### Theophany" "Nicholas|Fasting rules")
+  bcal_generate(filter_field "${OLD}|${CFG}/filter-field.yaml" 0 "" events.md "#### Theophany" "Nicholas|Fasting rules|Nikolaus")
+  bcal_generate(filter_two_fields "${OLD}|${CFG}/filter-two.yaml" 0 "" events.md "Nicholas ..en" "Theophany|Nikolaus|Fasting rules")
+  bcal_generate(filter_fasting_backend "${OLD}|${CFG}/filter-fasting.yaml" 0 "" fasting.html "<h1>2026</h1>" "<td>2026-01-07</td>")   # no saint has a rule
+  bcal_expect_args(filter_invalid "${OLD}|${CFG}/bad-filter.yaml" 1 "filter of an output must be a map of fields and values")
   bcal_generate(gen_not_old "--year=2026|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-06, Tuesday.+#### Theophany")
   # Languages: the project says en_US, --lang=<name> uses the file <name>.yaml in a lang_dir.
   bcal_generate(lang_english "${OLD}|${CFG}/bcal.yaml" 0 "" events.md "Pascha: 2026-04-12.+## January.+Monday.+Nicholas ..en" "Nikolaus")
