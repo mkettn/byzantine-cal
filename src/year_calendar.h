@@ -12,10 +12,16 @@
 
 namespace bcal {
 
+// An entry and the item of its days that put it on a day; both belong to the YearCalendar.
+struct EntryRef {
+  const Entry* entry;
+  const EntryDay* day;
+};
+
 struct CalendarDay {
   std::chrono::year_month_day date;
   std::optional<std::string> data;
-  std::vector<const Entry*> entries;  // owned by the YearCalendar, in the order they were added
+  std::vector<EntryRef> entries;  // in the order they were added
 
   bool has_rule() const { return data.has_value(); }
   std::chrono::weekday weekday() const {
