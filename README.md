@@ -46,6 +46,8 @@ The program needs a configuration file, see [Configuration](docs/configuration.m
 byzantine-cal [options] <yaml_file>
 ```
 
+The program reads the configuration `bcal.yaml` in the current directory, or the file given with `-C`
+(copy the installed example, see [Configuration](docs/configuration.md#the-example-configuration)).
 Without `--year` the calendar file is only checked. With `--year` the calendar of that year is
 generated and rendered as Markdown (`--format=html`: HTML, `--format=ics`: iCalendar). The result goes to stdout, or to the file given by `--output`.
 

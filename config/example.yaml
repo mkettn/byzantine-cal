@@ -1,5 +1,5 @@
 # An example configuration: copy it to bcal.yaml in the directory you work in, or give it with -C.
-# See docs/configuration.md. Names are absolute or relative to the directory of this file.
+# See docs/configuration.md.
 # The templates and the language files are installed under <prefix>/lib/byzantine-cal:
 # change the names if the prefix is not /usr/local.
 template_dir:
