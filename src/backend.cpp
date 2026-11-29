@@ -104,7 +104,7 @@ class CalendarBackend : public Backend {
       if (months.empty() || months.back()["number"] != month) {
         if (!week.empty()) end_week();
         months.push_back({{"number", month}, {"name", language.month(month)}, {"weeks", nlohmann::json::array()}});
-        week = nlohmann::json(static_cast<unsigned>(day.weekday().iso_encoding()) - 1, nullptr);
+        week = nlohmann::json(cell["weekday"].get<unsigned>() - 1, nullptr);
       }
       week.push_back(std::move(cell));
       if (week.size() == 7) end_week();

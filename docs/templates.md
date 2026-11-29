@@ -14,7 +14,7 @@ makes the text of any format of it. Without a `file` the output is written to th
 | Backend | Data | Shipped templates |
 |---|---|---|
 | `fasting` | The days with a fasting rule. | `fasting.html.inja` and `fasting.md.inja`: a table for each month. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
-| `calendar` | Every day of the year, in month grids. | None: a template makes the pages of its own, see [The calendar backend](#the-calendar-backend). |
+| `calendar` | Every day of the year, in month grids. | None: a template makes the pages itself, see [The calendar backend](#the-calendar-backend). |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 
 The descriptions of the entries are Markdown, and only the events templates show them.
@@ -73,9 +73,11 @@ cells. A cell is a [day](#days) with the list `entries` of the [events backend](
 also if it is empty, or `null` before the 1st and after the last day. A calendar page is a loop over
 the weeks and one over their cells, where `%% if cell` tells the days from the padding.
 
-To show only some of the entries, for example the fasting rules, use the `filter` of the output (see
-[Configuration](configuration.md#the-project-file)). A template finds the rules in the `data` of the
-entries: `existsIn(e.data, "fasting")` and `e.data.fasting`.
+To show only some of the entries, use the `filter` of the output (see
+[Configuration](configuration.md#the-project-file)). It matches the fields of the header of an
+entry, not the annotations of its days: with `filter: {type: fasting}` the calendar has the entries
+of the type `fasting`. Unlike the `fasting` backend, which takes the last rule of a day, the template
+sees all items of a day and chooses itself: `existsIn(e.data, "fasting")` and `e.data.fasting`.
 
 ## Days
 

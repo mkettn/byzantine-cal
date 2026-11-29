@@ -1,0 +1,9 @@
+%% for month in months
+{{ month.name }}
+%% for week in month.weeks
+%% for cell in week
+{% if cell %}{{ cell.day }}{% for e in cell.entries %}{% if existsIn(e.data, "fasting") %}*{% endif %}{% endfor %}{% else %}-{% endif %},
+%% endfor
+;
+%% endfor
+%% endfor
