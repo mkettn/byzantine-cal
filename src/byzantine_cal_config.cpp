@@ -74,9 +74,31 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
         OutputSpec output;
         for (const auto& kv : item) {
           const std::string key = kv.first.IsScalar() ? kv.first.Scalar() : "";
-          if (key != "backend" && key != "template" && key != "file" && key != "line_mode")
+          if (key != "backend" && key != "template" && key != "file" && key != "line_mode" && key != "filter")
             throw ConfigError(location(file, kv.first) + "unknown key of an output" +
                               (kv.first.IsScalar() ? " \"" + key + "\"" : ""));
+          if (key == "filter") {
+            if (!kv.second.IsMap())
+              throw ConfigError(location(file, kv.second) + "filter of an output must be a map of fields and values");
+            for (const auto& field : kv.second) {
+              if (!field.first.IsScalar() || field.first.Scalar().empty())
+                throw ConfigError(location(file, field.first) + "the fields of a filter must be names");
+              std::vector<std::string> values;
+              const YAML::Node list = field.second.IsSequence() ? field.second : YAML::Node(YAML::NodeType::Sequence);
+              if (!field.second.IsSequence()) {
+                if (!field.second.IsScalar()) throw ConfigError(location(file, field.second) + "a filter value must be text or a list of texts");
+                values.push_back(field.second.Scalar());
+              }
+              for (const auto& item : list) {
+                if (!item.IsScalar()) throw ConfigError(location(file, item) + "a filter value must be text or a list of texts");
+                values.push_back(item.Scalar());
+              }
+              if (values.empty())
+                throw ConfigError(location(file, field.second) + "the filter for " + field.first.Scalar() + " has no value");
+              output.filter[field.first.Scalar()] = std::move(values);
+            }
+            continue;
+          }
           if (!kv.second.IsScalar() || kv.second.Scalar().empty())
             throw ConfigError(location(file, kv.second) + key + " of an output must be non-empty text");
           const std::string& value = kv.second.Scalar();

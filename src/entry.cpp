@@ -74,6 +74,15 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
     *target = value.Scalar();
   }
 
+  for (const auto& kv : root) {
+    if (!kv.first.IsScalar() || kv.first.Scalar() == "days") continue;
+    try {
+      entry.fields[kv.first.Scalar()] = to_json(kv.second);
+    } catch (const YAML::Exception&) {  // a key that is not text, inside the value
+      fail(file, line_of(kv.second, base), "the field \"" + kv.first.Scalar() + "\" has a name that is not text");
+    }
+  }
+
   const auto days = root["days"];
   if (!days) fail(file, line_of(root, base), "days is missing");
   if (!days.IsSequence() || days.size() == 0)
@@ -207,6 +216,19 @@ std::vector<Entry> load_entry_file(const fs::path& file) {
   std::error_code ec;
   if (file.extension() != ".md" && fs::is_regular_file(file, ec)) fail(file, 1, "an entry file must be a .md or a .yaml file");
   return load_markdown(file);
+}
+
+bool matches(const Entry& entry, const EntryFilter& filter) {
+  for (const auto& [key, values] : filter) {
+    const auto field = entry.fields.find(key);
+    if (field == entry.fields.end()) return false;
+    auto accepted = [&](const nlohmann::json& value) {
+      return value.is_string() && std::find(values.begin(), values.end(), value.get<std::string>()) != values.end();
+    };
+    const bool found = field->is_array() ? std::any_of(field->begin(), field->end(), accepted) : accepted(*field);
+    if (!found) return false;
+  }
+  return true;
 }
 
 std::vector<Entry> load_entries(const fs::path& dir, const std::optional<std::string>& language) {

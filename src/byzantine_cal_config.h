@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "entry.h"
+
 namespace YAML {
 class Node;
 }
@@ -26,6 +28,7 @@ std::string location(const std::filesystem::path& file, const YAML::Node& node);
 // of the file.
 struct OutputSpec {
   std::string backend;
+  EntryFilter filter;               // the entries of the output, all of them if empty
   std::string template_file;        // a name in a template_dir
   std::optional<std::string> file;  // relative to the output directory, default: the template's name
   std::string line_mode = "preserve";  // preserve, crlf or lf

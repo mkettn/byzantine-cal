@@ -42,9 +42,10 @@ days: ["09.07"]
 
 ## The fields
 
-- **`name`** is required text. Other fields are ignored.
-- **`type`** is optional text, for example `saint` or `event`. It is not checked: the templates
-  decide which types they show.
+- **`name`** is required text. Other fields are kept as they are (text, lists and maps), they are
+  in the data of the templates and can be used by the `filter` of an output.
+- **`type`** is optional text, for example `saint` or `event`. It is not checked: it is one
+  of the fields that a `filter` can use.
 - **`lang`** is optional text, the language of the entry, for example `en_US` or `de_DE`. When the
   entries of one language are wanted, the entries with another `lang` are ignored. An entry without
   `lang` is used for every language. The value is compared as it is, `de_AT` is not `de_DE`.

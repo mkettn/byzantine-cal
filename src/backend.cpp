@@ -59,8 +59,8 @@ class FastingBackend : public Backend {
   }
 };
 
-// The days with entries, except the entries of the type fasting. The summary of an entry is its
-// name, and the title of the day after it if there is one.
+// The days with entries. The summary of an entry is its name, and the title of the day after it if
+// there is one.
 class EventsBackend : public Backend {
  public:
   std::string name() const override { return "events"; }
@@ -69,9 +69,8 @@ class EventsBackend : public Backend {
     return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
       json["entries"] = nlohmann::json::array();
       for (const auto& ref : day.entries) {
-        if (ref.entry->type == "fasting") continue;
         const auto& title = ref.day->title;
-        json["entries"].push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"title", title},
+        json["entries"].push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title},
                                    {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
                                    {"description", ref.entry->description}, {"data", ref.day->data}});
       }

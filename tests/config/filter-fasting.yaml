@@ -1,0 +1,5 @@
+template_dir: [../../tpl]
+lang_dir: [../../lang]
+language: en_US
+entries: [../project/entries]
+outputs: [{backend: fasting, template: fasting.html.inja, filter: {type: saint}}]
