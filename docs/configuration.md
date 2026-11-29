@@ -22,6 +22,30 @@ language: de_DE        # the language: the file de_DE.yaml in a lang_dir
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
 
+## The project file
+
+The same file format is the project file, which also says where the entries are and what to
+generate. These two options are only read from a project file, not from the configuration of
+defaults (the installed one):
+
+```yaml
+entries:                 # files and directories with entries, see Entries
+  - entries
+  - fasting.yaml
+outputs:                 # what to generate
+  - {backend: fasting, format: html}
+  - {backend: events, format: ics, file: "events-$year.ics"}
+```
+
+| Option | Meaning |
+|---|---|
+| `entries` | A list of files and directories with [entries](entries.md), in this order. Names are absolute or relative to the project file, like the directories above. |
+| `outputs` | A list of outputs. `backend` and `format` are required text. `file` is the name of the output file, relative to the output directory. |
+
+A project file is read on top of the defaults. Its `language` wins. Its `template_dir` and
+`lang_dir` come first, so its templates and languages are found before the ones of the defaults,
+which are searched afterwards.
+
 Names in `template_dir` and `lang_dir` are either absolute, or relative to the directory of the
 configuration file, as it was given (a symlink is not followed). The first directory that has the
 file wins.
@@ -87,7 +111,9 @@ language: en_US
 
 ## From C++
 
-`ByzantineCalConfig` (`src/byzantine_cal_config.h`) reads the file. `find_file()` chooses the file as
+`ByzantineCalConfig` (`src/byzantine_cal_config.h`) reads the file. A second argument, the file of
+defaults, is read first and the project file on top of it (see above); `entry_paths()` and
+`outputs()` (a list of `OutputSpec`) hold the options of the project file. `find_file()` chooses the file as
 described above, and the constructor reads it. `find_template()` and `find_language_file()` return
 the path of a file, ready to use, or throw `ConfigFileError`. `ConfigFileError` is a `ConfigError`,
 and the messages of both name the file and the line.

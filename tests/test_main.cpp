@@ -358,6 +358,7 @@ int main() {
     fs::create_directories(dir / "a" / "tpl" / "dirname");
     fs::create_directories(dir / "b");
     auto write = [&](const char* name, const std::string& text) {
+      fs::create_directories((dir / name).parent_path());
       std::ofstream(dir / name) << text;
       return dir / name;
     };
@@ -403,6 +404,33 @@ int main() {
                             "template_dir: [a]\n---\ntemplate_dir: [b]\n", "lang_dir: lang\n", "lang_dir: [[a]]\n",
                             "lang_dir: [a]\nlang_dir: [b]\n", "language: [de]\n", "language:\n", "language: de_DE\nlanguage: en\n"})
       CHECK(kind(bad) == 1);
+    for (const char* bad : {"entries: e\n", "entries: [[a]]\n", "entries: ['']\n", "outputs: x\n", "outputs: [x]\n",
+                            "outputs: [{backend: a}]\n", "outputs: [{format: a}]\n", "outputs: [{backend: a, format: b, x: c}]\n",
+                            "outputs: [{backend: a, format: ''}]\n", "outputs: [{backend: a, format: [b]}]\n",
+                            "entries: [a]\nentries: [b]\n"})
+      CHECK(kind(bad) == 1);
+    {
+      const bcal::ByzantineCalConfig p(write("p/proj.yaml",
+          "entries: [entries, /abs/saints.yaml, ../shared]\noutputs:\n  - {backend: fasting, format: html}\n"
+          "  - {backend: events, format: ics, file: 'events-$year.ics'}\n"));
+      CHECK(p.entry_paths() == std::vector<std::filesystem::path>({dir / "p/entries", "/abs/saints.yaml", dir / "shared"}));
+      CHECK(p.outputs().size() == 2 && p.outputs()[0].backend == "fasting" && p.outputs()[0].format == "html" && !p.outputs()[0].file);
+      CHECK(p.outputs()[1].backend == "events" && p.outputs()[1].file == "events-$year.ics");
+      CHECK(bcal::ByzantineCalConfig(write("none2.yaml", "language: x\n")).entry_paths().empty());
+      // a project on top of defaults
+      write("d/defaults.yaml", "template_dir: [tpl]\nlang_dir: [lang]\nlanguage: en_US\n");
+      write("d/tpl/one.inja", "defaults");
+      write("d/lang/en_US.yaml", "months: []");
+      write("p/tpl/one.inja", "project");
+      write("p/tpl/two.inja", "project two");
+      const bcal::ByzantineCalConfig l(write("p/layer.yaml", "template_dir: [tpl]\nlanguage: de_DE\nentries: [e]\n"), dir / "d/defaults.yaml");
+      CHECK(l.language() == "de_DE" && l.template_dirs().size() == 2 && l.find_template("one.inja") == dir / "p/tpl/one.inja");
+      CHECK(l.find_template("two.inja") == dir / "p/tpl/two.inja" && l.entry_paths().size() == 1);
+      CHECK(l.find_language_file("en_US") == dir / "d/lang/en_US.yaml");
+    }
+    CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig(write("q.yaml", ""), dir / "nope.yaml"); }));   // missing defaults
+    CHECK(throws<bcal::ConfigError>([&] { bcal::ByzantineCalConfig(write("q.yaml", ""), write("d2.yaml", "entries: [a]\n")); }));   // not in defaults
+    CHECK(bcal::ByzantineCalConfig(write("q.yaml", ""), write("d3.yaml", "language: fr_FR\n")).language() == "fr_FR");   // from defaults
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig(dir / "nope.yaml"); }));
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig{dir}; }));   // a directory
     try {

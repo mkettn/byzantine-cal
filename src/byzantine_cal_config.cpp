@@ -43,29 +43,42 @@ fs::path ByzantineCalConfig::find_file(const std::optional<std::string>& path_fr
       installed_file);
 }
 
-ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
+ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) { read(file, true); }
+
+ByzantineCalConfig::ByzantineCalConfig(const fs::path& file, const fs::path& defaults) : file_(file) {
+  read(defaults, false);
+  read(file, true);
+}
+
+void ByzantineCalConfig::read(const fs::path& file, bool project) {
   const YAML::Node root = load_yaml_file(file, "configuration file");
   if (root.IsNull()) return;  // an empty file: no options
   if (!root.IsMap())
     throw ConfigError(location(file, root) + "the configuration must be a map of options");
 
-  auto dirs_of = [&](const YAML::Node& list, const char* option) {
+  auto dirs_of = [&](const YAML::Node& list, const char* option, const char* what = "directory") {
     if (!list.IsSequence())
-      throw ConfigError(location(file, list) + option + " must be a list of directories");
+      throw ConfigError(location(file, list) + option + " must be a list of " + what + "s");
     std::vector<fs::path> dirs;
     for (const auto& item : list) {
       if (!item.IsScalar() || item.Scalar().empty())
-        throw ConfigError(location(file, item) + "the entries of " + option + " must be directory names");
+        throw ConfigError(location(file, item) + "the items of " + option + " must be " + what + " names");
       const fs::path dir = item.Scalar();
       dirs.push_back(dir.is_absolute() ? dir : (file.parent_path() / dir).lexically_normal());
     }
     return dirs;
   };
+  // The directories of a file are searched before the ones that were read earlier.
+  auto put_first = [](std::vector<fs::path> first, std::vector<fs::path>& all) {
+    first.insert(first.end(), all.begin(), all.end());
+    all = std::move(first);
+  };
 
   std::vector<std::string> seen;
   for (const auto& option : root) {
     const std::string name = option.first.IsScalar() ? option.first.Scalar() : "";
-    if (name != "template_dir" && name != "lang_dir" && name != "language")
+    const bool project_option = name == "entries" || name == "outputs";
+    if (name != "template_dir" && name != "lang_dir" && name != "language" && !(project && project_option))
       throw ConfigError(location(file, option.first) + "unknown option" +
                         (option.first.IsScalar() ? " \"" + name + "\"" : ""));
     for (const auto& earlier : seen)
@@ -73,9 +86,31 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
     seen.push_back(name);
 
     if (name == "template_dir") {
-      template_dirs_ = dirs_of(option.second, "template_dir");
+      put_first(dirs_of(option.second, "template_dir"), template_dirs_);
     } else if (name == "lang_dir") {
-      lang_dirs_ = dirs_of(option.second, "lang_dir");
+      put_first(dirs_of(option.second, "lang_dir"), lang_dirs_);
+    } else if (name == "entries") {
+      entry_paths_ = dirs_of(option.second, "entries", "file or directory");
+    } else if (name == "outputs") {
+      if (!option.second.IsSequence())
+        throw ConfigError(location(file, option.second) + "outputs must be a list of {backend, format, file}");
+      for (const auto& item : option.second) {
+        if (!item.IsMap())
+          throw ConfigError(location(file, item) + "an output must be a map with a backend and a format");
+        OutputSpec output;
+        for (const auto& kv : item) {
+          const std::string key = kv.first.IsScalar() ? kv.first.Scalar() : "";
+          if (key != "backend" && key != "format" && key != "file")
+            throw ConfigError(location(file, kv.first) + "unknown key of an output" +
+                              (kv.first.IsScalar() ? " \"" + key + "\"" : ""));
+          if (!kv.second.IsScalar() || kv.second.Scalar().empty())
+            throw ConfigError(location(file, kv.second) + key + " of an output must be non-empty text");
+          (key == "backend" ? output.backend : key == "format" ? output.format : output.file.emplace()) = kv.second.Scalar();
+        }
+        if (output.backend.empty() || output.format.empty())
+          throw ConfigError(location(file, item) + "an output needs a backend and a format");
+        outputs_.push_back(std::move(output));
+      }
     } else {
       if (!option.second.IsScalar())
         throw ConfigError(location(file, option.second) + "language must be the name of a language file");
