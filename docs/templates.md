@@ -67,20 +67,23 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 
 ## The calendar backend
 
-The data are `year`, `offset_days`, `pascha`, `ui`, `days` and `months`: every [day](#days) of the
-year, with the list `entries` of the [events backend](#the-events-backend), also if it is empty, and
-`data`: the annotations of all items on the day in one map, where the later item wins per key, a key
-as a whole (`day.data.fasting`, and `existsIn(day.data, "fasting")` for the days with a rule).
-`days` is the list of all days. `months` has all 12 months, each with `number`, `name`, its `days`
-and its `weeks`. `weeks` is the month as a grid: a list of weeks, Monday first, each a list of 7
-cells, a day or `null` before the 1st and after the last day. A calendar page is a loop over the
-weeks and one over their cells, where `%% if cell` tells the days from the padding.
+The data are `year`, `offset_days`, `pascha`, `ui`, `days` (all days of the year, in order) and
+`months`. A day is a [day](#days) with two more values: `entries`, the list of the
+[events backend](#the-events-backend), which is empty if nothing is on the day, and `data`, the
+annotations of all items on the day in one map, where the later item wins per key, a key as a whole.
+So `day.data.fasting` is the rule of a day, and `existsIn(day.data, "fasting")` tells the days with
+one.
+
+Each month has `number`, `name`, its `days` and its `weeks`. `weeks` is the month as a grid: a list of
+weeks, Monday first, each a list of 7 cells. A cell is the same day as in `days`, or `null` before the
+1st and after the last day. A calendar page is a loop over the weeks and one over their cells, where
+`%% if cell` tells the days from the padding.
 
 To show only some of the entries, use the `filter` of the output (see
 [Configuration](configuration.md#the-project-file)). It matches the fields of the header of an
 entry, not the annotations of its days: with `filter: {type: fasting}` the calendar has the entries
-of the type `fasting`. The `fasting` backend takes the last rule of a day. So `cell.data.fasting` is
-that rule, and `entries` has all items of the day.
+of the type `fasting`. The `fasting` backend takes the last rule of a day, `day.data` has it as well,
+and `entries` has all items of the day.
 
 ## Days
 

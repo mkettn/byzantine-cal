@@ -194,6 +194,9 @@ int main() {
     CHECK(cal["year"] == 2026 && cal["pascha"] == "2026-04-12" && cal["months"].size() == 12 && cal["days"].size() == 365);
     const auto& feb = cal["months"][1];                                // Sunday to Saturday, 28 days
     CHECK(feb["days"].size() == 28 && feb["days"][22]["date"] == "2026-02-23" && feb["days"][22]["data"]["fasting"] == "no_meat" && cal["days"][37] == feb["days"][6]);
+    CHECK(cal["days"].back()["date"] == "2026-12-31" && cal["months"][11]["weeks"].back()[3]["date"] == "2026-12-31");
+    CHECK(cal["months"][1]["weeks"][4][0] == feb["days"][22]);   // a cell is the day of `days`
+    CHECK(bcal::find_backend("calendar").model(bcal::YearCalendar(2028, 0), lang())["days"].size() == 366);
     CHECK(feb["name"] == "February" && feb["weeks"].size() == 5 && feb["weeks"][0][5].is_null() && feb["weeks"][0][6]["day"] == 1);
     CHECK(feb["weeks"][0][6]["entries"].empty() && feb["weeks"][4][0]["date"] == "2026-02-23" && feb["weeks"][4][0]["weekday"] == 1);
     CHECK(feb["weeks"][4][0]["entries"].size() == 1 && feb["weeks"][4][0]["entries"][0]["data"]["fasting"] == "no_meat");
