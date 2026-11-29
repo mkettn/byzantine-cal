@@ -56,28 +56,44 @@ std::string escape_ics(const std::string& text) {
   return out;
 }
 
-std::string fold_ics(const std::string& text) {
-  constexpr size_t kMax = 75;  // octets per line, without the CRLF
-  std::string out;
+std::string fold_lines(const std::string& text, size_t octets) {
+  std::string out, eol = "\n";  // the end of the line, used when it is folded; of the last one if it has none
   size_t pos = 0;
   while (pos < text.size()) {
-    size_t end = text.find('\n', pos);
-    if (end == std::string::npos) end = text.size();
-    size_t start = pos;
-    const size_t next = end + 1;
-    if (end > start && text[end - 1] == '\r') --end;  // a template saved with CRLF
-    size_t limit = kMax;
-    while (end - start > limit) {
+    const size_t end = text.find_first_of("\r\n", pos);
+    const size_t stop = end == std::string::npos ? text.size() : end;
+    if (end != std::string::npos) eol = text.compare(end, 2, "\r\n") == 0 ? "\r\n" : std::string(1, text[end]);
+    size_t start = pos, limit = octets;
+    while (stop - start > limit) {
       size_t cut = start + limit;
       size_t back = cut;  // do not cut inside a UTF-8 character
-      while (back > start + 1 && (static_cast<unsigned char>(text[back]) & 0xC0) == 0x80) --back;
-      if (back > start + 1) cut = back;  // invalid UTF-8: cut anyway
-      out.append(text, start, cut - start).append("\r\n ");
+      while (back > start && (static_cast<unsigned char>(text[back]) & 0xC0) == 0x80) --back;
+      if (back > start) cut = back;  // invalid UTF-8: cut anyway
+      out.append(text, start, cut - start).append(eol).append(" ");
       start = cut;
-      limit = kMax - 1;  // the leading space counts
+      limit = octets - 1;  // the leading space counts
     }
-    out.append(text, start, end - start).append("\r\n");
-    pos = next;
+    out.append(text, start, stop - start);
+    pos = stop;
+    if (end != std::string::npos) {
+      out += eol;
+      pos = end + eol.size();
+    }
+  }
+  return out;
+}
+
+std::string apply_line_mode(const std::string& text, const std::string& mode) {
+  if (mode == "preserve") return text;
+  const std::string eol = mode == "crlf" ? "\r\n" : mode == "lf" ? "\n" : throw std::invalid_argument("unknown line mode " + mode);
+  std::string out;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '\r' || text[i] == '\n') {
+      if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') ++i;
+      out += eol;
+    } else {
+      out += text[i];
+    }
   }
   return out;
 }
@@ -93,6 +109,11 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     });
     env.add_callback("escape_html", 1, [](inja::Arguments& args) {
       return escape_html(args.at(0)->get<std::string>());
+    });
+    env.add_callback("fold", 2, [](inja::Arguments& args) {
+      const int octets = args.at(1)->get<int>();
+      if (octets < 2) throw std::invalid_argument("fold: the line length must be 2 or more");
+      return fold_lines(args.at(0)->get<std::string>(), static_cast<size_t>(octets));
     });
     env.add_callback("escape_ics", 1, [](inja::Arguments& args) {
       return escape_ics(args.at(0)->get<std::string>());

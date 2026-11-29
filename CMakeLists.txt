@@ -85,6 +85,21 @@ if(BUILD_TESTING)
                 "## January.+### 2026-01-19, Monday.+#### Theophany.+The \\*baptism\\* of the Lord.")
   bcal_generate(gen_events_ics "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics
                 "DTSTART;VALUE=DATE:20260119.+SUMMARY:Theophany.+DESCRIPTION:The \\*baptism")
+  # The line ends of an output: the template's (preserve), or crlf, lf; and fold() in a template.
+  string(ASCII 13 CR)
+  # The bytes are checked as hex digits: 0d is CR and 0a is LF, and a pair is a byte.
+  function(bcal_bytes name config file present absent)
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:byzantine-cal> "-DARGS=${OLD}|${CFG}/${config}|-o|${OUT}/${name}"
+                     -DCODE=0 "-DOUT_FILE=${OUT}/${name}/${file}" "-DOUT_REGEX=" "-DOUT_HEX=${present}" "-DOUT_HEX_ABSENT=${absent}" -P ${RUNNER})
+  endfunction()
+  bcal_bytes(line_mode_crlf bcal.yaml events-2026.en_US.ics "^(..)*0d0a" "^(..)*([^0].|.[^d])0a")   # no LF without a CR before it
+  bcal_bytes(line_mode_lf ics-lf.yaml events.ics "^(..)*0a" "^(..)*0d")
+  bcal_bytes(line_mode_preserve preserve.yaml events.txt "^(..)*0a" "^(..)*0d")   # the template has LF
+  # fold() in the iCalendar template: a CRLF and a space in the long description, whole characters
+  bcal_bytes(fold_crlf ics-long.yaml events.ics "^(..)*0d0a20" "^(..)*([^0].|.[^d])0a")   # no LF without a CR before it
+  bcal_generate(fold_text "${OLD}|${CFG}/ics-long.yaml" 0 "" events.ics "DESCRIPTION:This description is much longer than seventy-five octets.. so t${CR}\n he folding of the template")
+  bcal_bytes(fold_preserve ics-long-preserve.yaml events.txt "^(..)*0a20" "^(..)*0d")   # the template has LF
   bcal_generate(gen_not_old "--year=2026|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-06, Tuesday.+#### Theophany")
   # Languages: the project says en_US, --lang=<name> uses the file <name>.yaml in a lang_dir.
   bcal_generate(lang_english "${OLD}|${CFG}/bcal.yaml" 0 "" events.md "Pascha: 2026-04-12.+## January.+Monday.+Nicholas ..en" "Nikolaus")
@@ -104,7 +119,7 @@ if(BUILD_TESTING)
   bcal_expect_args(lang_file_invalid "${OLD}|${CFG}/bad-lang.yaml" 1 "en_US.yaml:1: months must be a list of 12 names")
   # The outputs of the project
   bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use fasting or events.")
-  bcal_expect_args(output_unsupported_format "${OLD}|${CFG}/bad-format.yaml" 1 "the backend fasting does not support the format md")
+  bcal_expect_args(output_bad_line_mode "${OLD}|${CFG}/bad-line-mode.yaml" 1 "bad-line-mode.yaml:5: line_mode must be preserve, crlf or lf")
   bcal_expect_args(output_none "${OLD}|${CFG}/no-outputs.yaml" 1 "no outputs to generate")
   bcal_expect_args(output_clash "${OLD}|-o|${OUT}/clash|${CFG}/clash.yaml" 1 "two outputs are written to same.md")
   bcal_expect_args(output_unknown_name "${OLD}|${CFG}/bad-name.yaml" 1 "unknown name after \\$ in x-\\$nope.md")
@@ -112,14 +127,14 @@ if(BUILD_TESTING)
   bcal_expect_args(output_absolute "${OLD}|-o|${OUT}/abs|${CFG}/escape-absolute.yaml" 1 "must be a file name inside the output directory")
   bcal_expect_args(output_dotdot "${OLD}|-o|${OUT}/dotdot|${CFG}/escape-dotdot.yaml" 1 "must be inside the output directory")
   bcal_generate(output_subdirectory "${OLD}|--lang=de_DE|${CFG}/nested.yaml" 0 "" sub/dir/de_DE.md "## Januar")
-  # Checking only (without --year) finds what does not need the year, but not templates and languages
+  # Checking only (without --year) finds what does not need the year, but not languages
   bcal_expect_args(check_unknown_backend "${CFG}/bad-backend.yaml" 1 "unknown backend")
-  bcal_expect_args(check_unsupported_format "${CFG}/bad-format.yaml" 1 "does not support the format md")
+  bcal_expect_args(check_bad_line_mode "${CFG}/bad-line-mode.yaml" 1 "line_mode must be")
   bcal_expect_args(check_output_clash "${CFG}/clash.yaml" 1 "two outputs are written to same.md")
   bcal_expect_args(check_output_varies "${CFG}/varies.yaml" 0 "OK")   # a-$year.md and a-2000.md only clash for 2000
   bcal_expect_args(check_output_name "${CFG}/bad-name.yaml" 1 "unknown name after")
   bcal_expect_args(check_output_absolute "${CFG}/escape-absolute.yaml" 1 "must be a file name inside the output directory")
-  bcal_expect_args(check_no_template "${CFG}/no-template.yaml" 0 "OK")
+  bcal_expect_args(check_no_template "${CFG}/no-template.yaml" 2 "cannot find the template events.md.inja")   # templates are found when checking
   bcal_expect_args(output_dir_unwritable "${OLD}|-o|/dev/null/x|${CFG}/bcal.yaml" 2 "cannot write /dev/null/x/")
   # Without -o the files go to the working directory
   file(MAKE_DIRECTORY ${OUT}/cwd)

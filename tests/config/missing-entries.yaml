@@ -2,4 +2,4 @@ template_dir: [../../tpl]
 lang_dir: [../../lang]
 language: en_US
 entries: [../project/nope.yaml]
-outputs: [{backend: events, format: md}]
+outputs: [{backend: events, template: events.md.inja}]

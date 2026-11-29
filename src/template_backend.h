@@ -23,8 +23,13 @@ std::string escape_html(const std::string& text);
 // Escapes a TEXT value of iCalendar (RFC 5545): \ ; , and newlines.
 std::string escape_ics(const std::string& text);
 
-// Puts CRLF line ends and folds lines longer than 75 octets (RFC 5545).
-std::string fold_ics(const std::string& text);
+// Folds the lines that are longer than `octets`: the rest goes on the next line, after a space
+// (as RFC 5545 does for iCalendar). The line ends stay as they are (LF, CRLF or CR).
+std::string fold_lines(const std::string& text, size_t octets);
+
+// The line ends of a text: preserve leaves it as it is, crlf and lf make all line ends that (a lone CR is a line end too).
+// An unknown mode is a std::invalid_argument.
+std::string apply_line_mode(const std::string& text, const std::string& mode);
 
 // The text of a template file. TemplateFileError if it cannot be read.
 std::string read_template(const std::filesystem::path& file);

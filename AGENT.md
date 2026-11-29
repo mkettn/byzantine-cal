@@ -6,7 +6,7 @@ calendar and an overview of the entries of a year with templates.
 ## Folders
 
 - `src/` the code: the library (`bcal`) and `main.cpp`, the command line
-- `tpl/` templates (inja), one per output format
+- `tpl/` templates (inja) of the outputs
 - `lang/` language files: translations of the generated files
 - `config/` the example configuration that is installed with the program
 - `docs/` the documentation, the one place for it

@@ -67,22 +67,33 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
       entry_paths_ = dirs_of(option.second, "entries", "files and directories", "file or directory");
     } else if (name == "outputs") {
       if (!option.second.IsSequence())
-        throw ConfigError(location(file, option.second) + "outputs must be a list of {backend, format, file}");
+        throw ConfigError(location(file, option.second) + "outputs must be a list of {backend, template, ...}");
       for (const auto& item : option.second) {
         if (!item.IsMap())
-          throw ConfigError(location(file, item) + "an output must be a map with a backend and a format");
+          throw ConfigError(location(file, item) + "an output must be a map with a backend and a template");
         OutputSpec output;
         for (const auto& kv : item) {
           const std::string key = kv.first.IsScalar() ? kv.first.Scalar() : "";
-          if (key != "backend" && key != "format" && key != "file")
+          if (key != "backend" && key != "template" && key != "file" && key != "line_mode")
             throw ConfigError(location(file, kv.first) + "unknown key of an output" +
                               (kv.first.IsScalar() ? " \"" + key + "\"" : ""));
           if (!kv.second.IsScalar() || kv.second.Scalar().empty())
             throw ConfigError(location(file, kv.second) + key + " of an output must be non-empty text");
-          (key == "backend" ? output.backend : key == "format" ? output.format : output.file.emplace()) = kv.second.Scalar();
+          const std::string& value = kv.second.Scalar();
+          if (key == "backend") {
+            output.backend = value;
+          } else if (key == "template") {
+            output.template_file = value;
+          } else if (key == "file") {
+            output.file = value;
+          } else if (key == "line_mode") {
+            if (value != "preserve" && value != "crlf" && value != "lf")
+              throw ConfigError(location(file, kv.second) + "line_mode must be preserve, crlf or lf");
+            output.line_mode = value;
+          }
         }
-        if (output.backend.empty() || output.format.empty())
-          throw ConfigError(location(file, item) + "an output needs a backend and a format");
+        if (output.backend.empty() || output.template_file.empty())
+          throw ConfigError(location(file, item) + "an output needs a backend and a template");
         outputs_.push_back(std::move(output));
       }
     } else {

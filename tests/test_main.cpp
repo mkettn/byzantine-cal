@@ -131,6 +131,9 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ 1 / 0 }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown() }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
+    // fold(text, octets) in a template
+    CHECK(render("{{ fold(\"abcdefgh\", 5) }}") == "abcde\n fgh" && render("{{ fold(\"SUMMARY:\" + escape_ics(x), 8) }}", {{"x", "a,b"}}) == "SUMMARY:\n a\\,b");
+    CHECK(throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\", 1) }}"); }) && throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\") }}"); }));
     // templates are read from files
     const std::string list = std::string(BCAL_TEST_TPL_DIR) + "/list.txt.inja";
     CHECK(bcal::read_template(list) == "{{ year }};{{ pascha }}\n");
@@ -141,25 +144,34 @@ int main() {
   {
     CHECK(bcal::escape_html("a<b>&\"c\" 'd'\r\ne") == "a&lt;b&gt;&amp;&quot;c&quot; &#39;d&#39;<br>e" && bcal::escape_html("") == "");
     CHECK(bcal::escape_ics("a,b;c\\d\r\ne") == "a\\,b\\;c\\\\d\\ne" && bcal::escape_ics("") == "");
-    CHECK(bcal::fold_ics("a\nb\n") == "a\r\nb\r\n" && bcal::fold_ics("") == "");
-    const auto folded = bcal::fold_ics(std::string(80, 'x') + "\n");
-    CHECK(folded == std::string(75, 'x') + "\r\n " + std::string(5, 'x') + "\r\n");
-    CHECK(bcal::fold_ics(std::string(75, 'x') + "\n") == std::string(75, 'x') + "\r\n");   // fits
-    CHECK(bcal::fold_ics(std::string(76, 'x')) == std::string(75, 'x') + "\r\n x\r\n");
-    CHECK(bcal::fold_ics(std::string(75 + 74 + 74, 'x') + "\n") ==
-          std::string(75, 'x') + "\r\n " + std::string(74, 'x') + "\r\n " + std::string(74, 'x') + "\r\n");
-    CHECK(bcal::fold_ics("a\r\nb\r\n") == "a\r\nb\r\n");
-    CHECK(bcal::fold_ics(std::string(100, '\x80') + "\n").size() > 100);   // invalid UTF-8 ends
+    CHECK(bcal::fold_lines("a\nb\n", 75) == "a\nb\n" && bcal::fold_lines("", 75).empty() && bcal::fold_lines("a", 75) == "a");
+    CHECK(bcal::fold_lines(std::string(80, 'x') + "\n", 75) == std::string(75, 'x') + "\n " + std::string(5, 'x') + "\n");
+    CHECK(bcal::fold_lines(std::string(75, 'x') + "\n", 75) == std::string(75, 'x') + "\n");   // fits
+    CHECK(bcal::fold_lines(std::string(76, 'x'), 75) == std::string(75, 'x') + "\n x");
+    CHECK(bcal::fold_lines(std::string(75 + 74 + 74, 'x') + "\n", 75) ==
+          std::string(75, 'x') + "\n " + std::string(74, 'x') + "\n " + std::string(74, 'x') + "\n");
+    CHECK(bcal::fold_lines("a\r\nb\r\n", 75) == "a\r\nb\r\n" && bcal::fold_lines(std::string(8, 'x'), 5) == "xxxxx\n xxx");
+    CHECK(bcal::fold_lines("xxxxxxxx\r\nyy\r\n", 5) == "xxxxx\r\n xxx\r\nyy\r\n");                    // the line ends stay
+    CHECK(bcal::fold_lines("abcdefghij\rklm\r", 4) == "abcd\r efg\r hij\rklm\r" && bcal::fold_lines("ab\r\r\n", 75) == "ab\r\r\n");
+    CHECK(bcal::fold_lines("abc\xE2\x82\xAC" "d", 5) == "abc\n \xE2\x82\xAC" "d");               // not inside the euro sign
+    CHECK(bcal::fold_lines(std::string(100, '\x80') + "\n", 75).size() > 100);   // invalid UTF-8 ends
     // 74 octets, then a 2-octet character that would end at octet 76: it moves to the next line
-    CHECK(bcal::fold_ics(std::string(74, 'x') + "\xC3\xA4\n") == std::string(74, 'x') + "\r\n \xC3\xA4\r\n");
+    CHECK(bcal::fold_lines(std::string(74, 'x') + "\xC3\xA4\n", 75) == std::string(74, 'x') + "\n \xC3\xA4\n");
+    // line modes
+    const std::string mixed = "a\r\nb\rc\nd\n\n";
+    CHECK(bcal::apply_line_mode(mixed, "preserve") == mixed);
+    CHECK(bcal::apply_line_mode(mixed, "lf") == "a\nb\nc\nd\n\n" && bcal::apply_line_mode(mixed, "crlf") == "a\r\nb\r\nc\r\nd\r\n\r\n");
+    CHECK(bcal::apply_line_mode("no end", "crlf") == "no end" && bcal::apply_line_mode("", "lf").empty());
+    CHECK(throws<std::invalid_argument>([&] { bcal::apply_line_mode("a", "cr"); }));
+    CHECK(bcal::apply_line_mode("a\r\r\nb", "lf") == "a\n\nb");   // \r and \r\n are two line ends
+    CHECK(throws<std::invalid_argument>([&] { bcal::apply_line_mode("a", "dos"); }));
   }
 
   // --- backends
   {
     const std::string tpl = BCAL_TPL_DIR;
-    auto text_of = [&](const char* backend, const char* format, const bcal::YearCalendar& c, const bcal::Language& l = lang()) {
-      const auto& b = bcal::find_backend(backend);
-      return bcal::generate(b, format, bcal::read_template(tpl + "/" + bcal::template_name(b, format)), c, l);
+    auto text_of = [&](const char* backend, const char* template_file, const bcal::YearCalendar& c, const bcal::Language& l = lang()) {
+      return bcal::generate(bcal::find_backend(backend), bcal::read_template(tpl + "/" + template_file), c, l);
     };
     const bcal::Weekdays weekdays{0, 1, 2, 3, 4};
     bcal::YearCalendar c(2026, 13);
@@ -167,7 +179,6 @@ int main() {
                                                 {D("25.12"), "Nativity <b>&", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_fish"}}}}));
     c.add_entry(make_entry("Later", "", {{D("25.12"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "no_oil"}}},
                                          {D("p+1"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", {"a", "b"}}}}}));
-    CHECK(bcal::template_name(bcal::find_backend("fasting"), "html") == "fasting.html.inja");
     const auto j = bcal::find_backend("fasting").model(c, lang());
     CHECK(j["year"] == 2026 && j["offset_days"] == 13 && j["pascha"] == "2026-04-12" && j["ui"]["fasting"] == "Fasting");
     CHECK(j["months"][0]["name"] == "January" && j["months"][0]["number"] == 1 && j["months"][0]["days"].size() == 1);
@@ -179,7 +190,7 @@ int main() {
     CHECK(j["months"][1]["days"][0]["fasting"] == "no_meat" && j["months"][1]["days"][0]["label"] == "Rules");
     CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 4);   // 7 weeks of Lent, 7 Jan and 13 April; Jan to Apr
     CHECK(j["months"][3]["days"].back()["fasting"] == "[\"a\",\"b\"]");   // not text: as JSON
-    const auto html = text_of("fasting", "html", c);
+    const auto html = text_of("fasting", "fasting.html.inja", c);
     CHECK(html.find("<!DOCTYPE html>\n<html>\n") == 0 && html.find("<h1>2026</h1>\n<p>Pascha: 2026-04-12</p>\n<h2>January</h2>\n") != std::string::npos);
     CHECK(html.find("<tr><td>2026-01-07</td><td>Wednesday</td><td>no_oil</td><td>Later</td></tr>\n") != std::string::npos);
     CHECK(html.find("<h2>May") == std::string::npos && html.find("<b>") == std::string::npos);
@@ -194,22 +205,22 @@ int main() {
     CHECK(first.size() == 1 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
     CHECK(first[0]["summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["summary"] == "Nicholas");
     CHECK(first[0]["description"] == "Bishop of *Myra*.\nMore." && first[0]["data"].is_object());
-    const auto md = text_of("events", "md", e);
+    const auto md = text_of("events", "events.md.inja", e);
     CHECK(md.find("# 2026\n\nPascha: 2026-04-12\n\n## January\n\n### 2026-01-07, Wednesday\n\n#### Nicholas: Feast, day\n\n"
                   "Bishop of *Myra*.\nMore.\n") == 0);                // the description is Markdown: not escaped
     CHECK(md.find("### 2026-01-08, Thursday\n\n#### Nicholas\n") != std::string::npos);
-    const auto ics = text_of("events", "ics", e);
+    // the iCalendar template makes LF lines, the line mode of an output makes them CRLF
+    const auto ics = bcal::apply_line_mode(text_of("events", "events.ics.inja", e), "crlf");
     CHECK(ics.find("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") == 0 && ics.rfind("END:VCALENDAR\r\n") == ics.size() - 15);
     CHECK(ics.find("BEGIN:VEVENT\r\nUID:20260107-1@byzantine-cal\r\nDTSTAMP:20260107T000000Z\r\nDTSTART;VALUE=DATE:20260107\r\n"
                    "SUMMARY:Nicholas: Feast\\, day\r\nDESCRIPTION:Bishop of *Myra*.\\nMore.\r\nEND:VEVENT\r\n") != std::string::npos);
     CHECK(ics.find("SUMMARY:Nicholas\r\nDESCRIPTION") != std::string::npos && ics.find("fasting") == std::string::npos);
-    // not every backend supports every format, and the names are checked
-    CHECK(throws<bcal::ConfigError>([&] { bcal::generate(bcal::find_backend("fasting"), "md", "x", c, lang()); }));
-    CHECK(throws<bcal::ConfigError>([&] { bcal::require_format(bcal::find_backend("events"), "html"); }));
-    CHECK(!throws<bcal::ConfigError>([&] { bcal::require_format(bcal::find_backend("events"), "ics"); }));
+    // a backend serves any template, and the names are checked
+    CHECK(throws<bcal::TemplateError>([&] { text_of("fasting", "events.md.inja", c); }));   // data the backend does not have
     CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));
     // output paths are inside the output directory
     const auto path_of = [](const char* file) { return bcal::output_path(std::string(file), "events.md.inja", 2026, "de_DE"); };
+    CHECK(bcal::output_path(std::nullopt, "plain.md", 1, "x") == "plain.md" && bcal::output_path(std::nullopt, ".inja", 1, "x") == ".inja");
     CHECK(path_of("a/./b-$year.$lang") == "a/b-2026.de_DE" && bcal::output_path(std::nullopt, "events.md.inja", 1, "x") == "events.md");
     for (const char* bad : {"/abs.md", "../x.md", "a/../b.md", "a/..", "", "dir/", "."})
       CHECK(throws<bcal::ConfigError>([&] { path_of(bad); }));
@@ -274,16 +285,19 @@ int main() {
                             "lang_dir: [a]\nlang_dir: [b]\n", "language: [de]\n", "language:\n", "language: de_DE\nlanguage: en\n"})
       CHECK(kind(bad) == 1);
     for (const char* bad : {"entries: e\n", "entries: [[a]]\n", "entries: ['']\n", "outputs: x\n", "outputs: [x]\n",
-                            "outputs: [{backend: a}]\n", "outputs: [{format: a}]\n", "outputs: [{backend: a, format: b, x: c}]\n",
-                            "outputs: [{backend: a, format: ''}]\n", "outputs: [{backend: a, format: [b]}]\n",
+                            "outputs: [{backend: a}]\n", "outputs: [{template: a}]\n", "outputs: [{backend: a, template: b, x: c}]\n",
+                            "outputs: [{backend: a, template: ''}]\n", "outputs: [{backend: a, template: [b]}]\n",
+                            "outputs: [{backend: a, template: b, line_mode: dos}]\n",
+                            "outputs: [{backend: a, template: b, fold: 75}]\n", "outputs: [{backend: a, format: b}]\n",
                             "entries: [a]\nentries: [b]\n"})
       CHECK(kind(bad) == 1);
     {
       const bcal::ByzantineCalConfig p(write("p/proj.yaml",
-          "entries: [entries, /abs/saints.yaml, ../shared]\noutputs:\n  - {backend: fasting, format: html}\n"
-          "  - {backend: events, format: ics, file: 'events-$year.ics'}\n"));
+          "entries: [entries, /abs/saints.yaml, ../shared]\noutputs:\n  - {backend: fasting, template: fasting.html.inja}\n"
+          "  - {backend: events, template: events.ics.inja, file: 'events-$year.ics', line_mode: crlf}\n"));
       CHECK(p.entry_paths() == std::vector<std::filesystem::path>({dir / "p/entries", "/abs/saints.yaml", dir / "shared"}));
-      CHECK(p.outputs().size() == 2 && p.outputs()[0].backend == "fasting" && p.outputs()[0].format == "html" && !p.outputs()[0].file);
+      CHECK(p.outputs().size() == 2 && p.outputs()[0].backend == "fasting" && p.outputs()[0].template_file == "fasting.html.inja" && !p.outputs()[0].file);
+      CHECK(p.outputs()[0].line_mode == "preserve" && p.outputs()[1].line_mode == "crlf");
       CHECK(p.outputs()[1].backend == "events" && p.outputs()[1].file == "events-$year.ics");
       CHECK(bcal::ByzantineCalConfig(write("none2.yaml", "language: x\n")).entry_paths().empty());
     }
@@ -293,7 +307,7 @@ int main() {
     };
     CHECK(message([&] { bcal::ByzantineCalConfig(write("p2.yaml", "language: x\nentries: e\n")); }).find("p2.yaml:2: entries must be") != std::string::npos);
     CHECK(bcal::ByzantineCalConfig(write("e1.yaml", "entries: []\noutputs: []\n")).outputs().empty());
-    for (const char* bad : {"outputs: [{backend: ~, format: a}]\n", "outputs: [{backend: a, format: b, file: ''}]\n"})
+    for (const char* bad : {"outputs: [{backend: ~, template: a}]\n", "outputs: [{backend: a, template: b, file: ''}]\n"})
       CHECK(kind(bad) == 1);
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig(dir / "nope.yaml"); }));
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::ByzantineCalConfig{dir}; }));   // a directory
@@ -434,7 +448,7 @@ int main() {
     const bcal::Language odd(sb.write("xx.yaml",
         "months: ['Jan|x', b, c, d, e, f, g, h, i, j, k, l]\nweekdays: [a, b, 'W|3', d, e, f, g]\nui: {pascha: '# P'}\n"), no_fallback);
     const auto& events = bcal::find_backend("events");
-    const auto md = bcal::generate(events, "md", bcal::read_template(std::string(BCAL_TPL_DIR) + "/events.md.inja"), yc, odd);
+    const auto md = bcal::generate(events, bcal::read_template(std::string(BCAL_TPL_DIR) + "/events.md.inja"), yc, odd);
     CHECK(md.find("## Jan\\|x") != std::string::npos && md.find("\\# P: 2026-04-12") != std::string::npos);
     CHECK(md.find("### 2026-01-07, W\\|3") != std::string::npos);
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::Language(sb.dir / "nope.yaml", no_fallback); }));

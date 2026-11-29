@@ -1,0 +1,5 @@
+template_dir: [../../tpl]
+lang_dir: [../../lang]
+language: en_US
+entries: [../project/long]
+outputs: [{backend: events, template: events.ics.inja, line_mode: crlf}]

@@ -44,7 +44,6 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
 class FastingBackend : public Backend {
  public:
   std::string name() const override { return "fasting"; }
-  bool supports(const std::string& format) const override { return format == "html"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
     return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
@@ -65,7 +64,6 @@ class FastingBackend : public Backend {
 class EventsBackend : public Backend {
  public:
   std::string name() const override { return "events"; }
-  bool supports(const std::string& format) const override { return format == "md" || format == "ics"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
     return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
@@ -92,20 +90,9 @@ const Backend& find_backend(const std::string& name) {
   throw ConfigError("unknown backend \"" + name + "\" (use fasting or events)");
 }
 
-std::string template_name(const Backend& backend, const std::string& format) {
-  return backend.name() + "." + format + ".inja";
-}
-
-void require_format(const Backend& backend, const std::string& format) {
-  if (!backend.supports(format))
-    throw ConfigError("the backend " + backend.name() + " does not support the format " + format);
-}
-
-std::string generate(const Backend& backend, const std::string& format, const std::string& template_text,
-                     const YearCalendar& calendar, const Language& language) {
-  require_format(backend, format);
-  const auto text = render_template(backend.model(calendar, language), template_text);
-  return format == "ics" ? fold_ics(text) : text;
+std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
+                     const Language& language) {
+  return render_template(backend.model(calendar, language), template_text);
 }
 
 std::string expand_name(const std::string& pattern, int year, const std::string& language) {
@@ -133,7 +120,9 @@ std::string expand_name(const std::string& pattern, int year, const std::string&
 
 std::filesystem::path output_path(const std::optional<std::string>& file, const std::string& template_file,
                                   int year, const std::string& language) {
-  const std::filesystem::path path = expand_name(file.value_or(template_file.substr(0, template_file.size() - 5)), year, language);
+  const bool inja = template_file.size() > 5 && template_file.compare(template_file.size() - 5, 5, ".inja") == 0;
+  const std::filesystem::path path =
+      expand_name(file.value_or(inja ? template_file.substr(0, template_file.size() - 5) : template_file), year, language);
   if (path.empty() || path.is_absolute() || path.filename().empty() || path.filename() == "." || path.filename() == "..")
     throw ConfigError("the output file " + path.string() + " must be a file name inside the output directory");
   for (const auto& part : path)
