@@ -23,7 +23,7 @@ jobs:
         run: |
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $tag is not v#.#.#"; exit 1; }
           echo "version=$tag-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBCAL_VERSION=${{ steps.version.outputs.version }}"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBCAL_STATIC=ON "-DBCAL_VERSION=${{ steps.version.outputs.version }}"
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure
       - name: Package and upload

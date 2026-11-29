@@ -9,6 +9,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Dependencies are provided by cmake/Find<Lib>.cmake (FetchContent based).
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+# Static: Find modules skip installed (shared) libraries and fetch.
+option(BCAL_STATIC "Link the program statically" OFF)
+
 find_package(yaml-cpp REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(docopt REQUIRED)
@@ -28,6 +31,9 @@ set(BCAL_VERSION "v${PROJECT_VERSION}" CACHE STRING "Version shown by --version"
 add_executable(byzantine-cal src/main.cpp)
 target_link_libraries(byzantine-cal PRIVATE bcal docopt_s)
 target_compile_definitions(byzantine-cal PRIVATE BCAL_VERSION="${BCAL_VERSION}")
+if(BCAL_STATIC)
+  target_link_options(byzantine-cal PRIVATE -static)
+endif()
 target_compile_options(byzantine-cal PRIVATE -Wall -Wextra -Wpedantic)
 
 install(TARGETS byzantine-cal RUNTIME DESTINATION bin)
