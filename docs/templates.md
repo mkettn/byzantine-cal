@@ -19,17 +19,15 @@ makes the text of any format of it. Without a `file` the output is written to th
 A template that uses data its backend does not have is an error. To change an output, copy its
 template, edit the copy and put its directory first in `template_dir`.
 
-## Line ends and folding
+## Line ends
 
 The text of a template has the line ends of the template file. An output can change them with
 `line_mode`: `preserve` (the default) leaves them as they are, `lf`, `crlf` and `cr` make all line
-ends that. `fold` folds the lines that are longer than a number of octets, as iCalendar wants it:
-the rest of the line goes on the next line, after a space, and no multi-byte character is split.
-The iCalendar template, for example, is meant for `line_mode: crlf` and `fold: 75`:
+ends that. The iCalendar template, for example, is meant for `crlf`:
 
 ```yaml
 outputs:
-  - {backend: events, template: events.ics.inja, line_mode: crlf, fold: 75}
+  - {backend: events, template: events.ics.inja, line_mode: crlf}
 ```
 
 ## The fasting backend
