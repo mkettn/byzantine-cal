@@ -29,28 +29,16 @@ std::string location(const fs::path& file, const YAML::Node& node) {
   return file.string() + (line > 0 ? ":" + std::to_string(line) : "") + ": ";
 }
 
-fs::path ByzantineCalConfig::find_file(const std::optional<std::string>& path_from_cli,
-                                       const std::string& installed_file) {
+fs::path ByzantineCalConfig::find_file(const std::optional<std::string>& path_from_cli) {
   if (path_from_cli) return *path_from_cli;
-  for (const fs::path& candidate : {fs::path("bcal.yaml"), fs::path(installed_file)}) {
-    // Whatever is there is used, also a directory or a broken symlink: the
-    // constructor reports it, instead of silently taking the next candidate.
-    std::error_code ec;
-    if (fs::exists(fs::symlink_status(candidate, ec))) return candidate;
-  }
-  throw ConfigFileError(
-      "no configuration file found: looked for bcal.yaml in the current directory and " +
-      installed_file);
+  // Whatever is there is used, also a directory or a broken symlink: the
+  // constructor reports it, instead of silently reporting no file.
+  std::error_code ec;
+  if (fs::exists(fs::symlink_status("bcal.yaml", ec))) return "bcal.yaml";
+  throw ConfigFileError("no configuration file found: use -C or put bcal.yaml in the current directory");
 }
 
-ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) { read(file, true); }
-
-ByzantineCalConfig::ByzantineCalConfig(const fs::path& file, const fs::path& defaults) : file_(file) {
-  read(defaults, false);
-  read(file, true);
-}
-
-void ByzantineCalConfig::read(const fs::path& file, bool project) {
+ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
   const YAML::Node root = load_yaml_file(file, "configuration file");
   if (root.IsNull()) return;  // an empty file: no options
   if (!root.IsMap())
@@ -68,19 +56,12 @@ void ByzantineCalConfig::read(const fs::path& file, bool project) {
     }
     return dirs;
   };
-  // The directories of a file are searched before the ones that were read earlier.
-  auto put_first = [](std::vector<fs::path> first, std::vector<fs::path>& all) {
-    first.insert(first.end(), all.begin(), all.end());
-    all = std::move(first);
-  };
 
   std::vector<std::string> seen;
   for (const auto& option : root) {
     const std::string name = option.first.IsScalar() ? option.first.Scalar() : "";
-    const bool project_option = name == "entries" || name == "outputs";
-    if (project_option && !project)
-      throw ConfigError(location(file, option.first) + name + " is only read from a project file");
-    if (name != "template_dir" && name != "lang_dir" && name != "language" && !project_option)
+    if (name != "template_dir" && name != "lang_dir" && name != "language" && name != "entries" &&
+        name != "outputs")
       throw ConfigError(location(file, option.first) + "unknown option" +
                         (option.first.IsScalar() ? " \"" + name + "\"" : ""));
     for (const auto& earlier : seen)
@@ -88,9 +69,9 @@ void ByzantineCalConfig::read(const fs::path& file, bool project) {
     seen.push_back(name);
 
     if (name == "template_dir") {
-      put_first(dirs_of(option.second, "template_dir"), template_dirs_);
+      template_dirs_ = dirs_of(option.second, "template_dir");
     } else if (name == "lang_dir") {
-      put_first(dirs_of(option.second, "lang_dir"), lang_dirs_);
+      lang_dirs_ = dirs_of(option.second, "lang_dir");
     } else if (name == "entries") {
       entry_paths_ = dirs_of(option.second, "entries", "files and directories", "file or directory");
     } else if (name == "outputs") {

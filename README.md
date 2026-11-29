@@ -36,9 +36,9 @@ cmake --build build -j
 cmake --install build
 ```
 
-The program goes to `<prefix>/bin`. The configuration `config/config.yaml`, the templates in `tpl/`
-and the language files in `lang/` go to `<prefix>/lib/byzantine-cal`. The prefix is compiled in,
-so it has to be set when configuring, not when installing.
+The program goes to `<prefix>/bin`. The templates in `tpl/` and the language files in `lang/` go to
+`<prefix>/lib/byzantine-cal`, and an example configuration to `<prefix>/share/doc/byzantine-cal`.
+The program needs a configuration file, see [Configuration](docs/configuration.md).
 
 ## Run
 

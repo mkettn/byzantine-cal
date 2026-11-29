@@ -50,8 +50,7 @@ Options:
                 all-day event for every day with an entry). Needs --year.
   -C <file>     Configuration file (it names the template and language
                 directories).
-                Default: bcal.yaml in the current directory, otherwise the
-                installed config.yaml. Needs --year.
+                Default: bcal.yaml in the current directory. Needs --year.
   -h --help     Show this help.
   --version     Show version.
 
@@ -128,8 +127,7 @@ int main(int argc, char** argv) {
   std::string text;
   try {
     const bcal::ByzantineCalConfig config(bcal::ByzantineCalConfig::find_file(
-        args["-C"] ? std::optional<std::string>(args["-C"].asString()) : std::nullopt,
-        BCAL_CONFIG_FILE));
+        args["-C"] ? std::optional<std::string>(args["-C"].asString()) : std::nullopt));
     spdlog::debug("configuration {}", config.file().string());
     const char* template_file = format == "ics"    ? bcal::IcsBackend::kTemplateFile
                                 : format == "html" ? bcal::HtmlBackend::kTemplateFile

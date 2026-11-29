@@ -31,16 +31,9 @@ struct OutputSpec {
 
 class ByzantineCalConfig {
  public:
-  static std::filesystem::path find_file(
-      const std::optional<std::string>& path_from_cli,
-      const std::string& installed_file);
+  static std::filesystem::path find_file(const std::optional<std::string>& path_from_cli);
 
   explicit ByzantineCalConfig(const std::filesystem::path& file);
-
-  // A project file on top of a configuration of defaults (the installed one): the language of the
-  // project wins, and its directories are searched first. entries and outputs are only read
-  // from the project file.
-  ByzantineCalConfig(const std::filesystem::path& file, const std::filesystem::path& defaults);
 
   const std::filesystem::path& file() const { return file_; }
 
@@ -60,8 +53,6 @@ class ByzantineCalConfig {
   std::filesystem::path find_template(const std::string& name) const;
 
  private:
-  void read(const std::filesystem::path& file, bool project);
-
   std::filesystem::path file_;
   std::vector<std::filesystem::path> entry_paths_;
   std::vector<OutputSpec> outputs_;
