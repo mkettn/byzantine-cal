@@ -116,6 +116,7 @@ if(BUILD_TESTING)
   bcal_expect_args(check_unknown_backend "${CFG}/bad-backend.yaml" 1 "unknown backend")
   bcal_expect_args(check_unsupported_format "${CFG}/bad-format.yaml" 1 "does not support the format md")
   bcal_expect_args(check_output_clash "${CFG}/clash.yaml" 1 "two outputs are written to same.md")
+  bcal_expect_args(check_output_varies "${CFG}/varies.yaml" 0 "OK")   # a-$year.md and a-2000.md only clash for 2000
   bcal_expect_args(check_output_name "${CFG}/bad-name.yaml" 1 "unknown name after")
   bcal_expect_args(check_output_absolute "${CFG}/escape-absolute.yaml" 1 "must be a file name inside the output directory")
   bcal_expect_args(check_no_template "${CFG}/no-template.yaml" 0 "OK")

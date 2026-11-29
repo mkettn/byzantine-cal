@@ -1,0 +1,7 @@
+template_dir: [../../tpl]
+lang_dir: [../../lang]
+language: en_US
+entries: [../project/entries]
+outputs:
+  - {backend: events, format: md, file: "a-$year.md"}
+  - {backend: events, format: md, file: a-2000.md}

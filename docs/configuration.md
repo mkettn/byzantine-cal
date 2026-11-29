@@ -70,14 +70,16 @@ There is no configuration that is built into the program: the project file is it
 ## Checking
 
 Without `--year` the program checks the project file and loads its entries, and it checks what
-does not depend on the year: the backend and the format of the outputs, and their file names.
+does not depend on the year: the backend and the format of the outputs, and their file names (a
+name with `$year` or `$lang` is not compared with the others). A missing `language` is only an
+error when the outputs are generated.
 Templates and languages are only needed, and found, when the outputs are generated.
 
 ## Errors
 
 A project file that cannot be read, a template, language or entry file that is not found, and an
 invalid project are errors, see the exit status in the [README](../README.md#run). So is a missing
-`language`, when neither the project file nor `--lang` sets one, and an output with an unknown
+`language` when generating, if neither the project file nor `--lang` sets one, and an output with an unknown
 backend, a format the backend does not support, or a file name that another output also has.
 
 ## Running without installing

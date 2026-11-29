@@ -125,7 +125,8 @@ int main(int argc, char** argv) {
       bcal::require_format(backend, output.format);
       const auto template_file = bcal::template_name(backend, output.format);
       const auto path = bcal::output_path(output.file, template_file, generate ? year : 2000, lang);
-      if (!seen.insert(path).second)
+      const bool varies = !generate && output.file && output.file->find('$') != std::string::npos;  // by year or language
+      if (!varies && !seen.insert(path).second)
         throw bcal::ConfigError(project.string() + ": two outputs are written to " + path.string());
       outputs.push_back({&backend, {template_file, path}});
     }
