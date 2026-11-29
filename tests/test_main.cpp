@@ -584,6 +584,27 @@ int main() {
     }
     CHECK(bad("r6.yaml", "name: A\ndays: [\"01.01\"]\n---\nname: B\ndays:\n  - \"01.01..99.01\"\n", "r6.yaml:6: invalid date"));
     CHECK(bad("r7.md", "---\nname: A\ndays: [\" 01.01 .. 02.01\"]\n---\n", "r7.md:3: invalid date"));
+    {
+      const auto a = load_one(sb.write("a.md",
+          "---\nname: Lent\ntype: fasting\ndays:\n"
+          "  - \"25.12\": {title: Nativity, fasting: no_fish, note: [a, b], extra: {k: v}}\n"
+          "  - \"p-48..p-1\": {apply_to: mon..fri, fasting: no_meat}\n"
+          "  - \"p-48..p-1\":\n      apply_to: [sat, sun]\n      fasting: no_dairy\n"
+          "  - \"06.12\": Feast\n  - \"01.01\"\n---\n"));
+      CHECK(a.days.size() == 5 && a.days[0].title == "Nativity" && a.days[0].apply_to == bcal::all_weekdays());
+      CHECK(a.days[0].data == nlohmann::json::parse(R"({"fasting":"no_fish","note":["a","b"],"extra":{"k":"v"}})"));
+      CHECK(a.days[1].apply_to == bcal::Weekdays({0, 1, 2, 3, 4}) && a.days[1].data["fasting"] == "no_meat" && a.days[1].title.empty());
+      CHECK(a.days[2].apply_to == bcal::Weekdays({5, 6}) && a.days[2].data["fasting"] == "no_dairy");
+      CHECK(a.days[3].title == "Feast" && a.days[3].data.empty() && a.days[4].data.empty());
+      CHECK(load_one(sb.write("a2.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: \"sat,sun\"}\n---\n")).days[0].apply_to == bcal::Weekdays({5, 6}));
+    }
+    CHECK(bad("a3.md", "---\nname: A\ndays:\n  - \"01.01..05.01\": {apply_to: funday}\n---\n", "a3.md:4: apply_to:"));
+    CHECK(bad("a4.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [[x]]}\n---\n", "a4.md:4: apply_to: weekdays must be text"));
+    CHECK(bad("a5.md", "---\nname: A\ndays:\n  - \"01.01..05.01\": {apply_to: sat,sun, fasting: no_dairy}\n---\n",
+              "a5.md:4: the annotation \"sun\" has no value (a list of weekdays needs quotes"));
+    CHECK(bad("a6.md", "---\nname: A\ndays:\n  - \"01.01\": {title: \"\"}\n---\n", "a6.md:4: the title"));
+    CHECK(bad("a7.md", "---\nname: A\ndays:\n  - \"01.01\": {note:}\n---\n", "a7.md:4: the annotation \"note\" has no value"));
+    CHECK(bad("a8.md", "---\nname: A\ndays:\n  - \"01.01\": [x]\n---\n", "a8.md:4: the title"));
     CHECK(bad("r1.md", "---\nname: A\ndays: [\"01.01..02.01..03.01\"]\n---\n", "r1.md:3: range \"01.01..02.01..03.01\" has more"));
     CHECK(bad("r2.md", "---\nname: A\ndays: [\"01.01..31.04\"]\n---\n", "r2.md:3: invalid date"));
     CHECK(bad("r3.md", "---\nname: A\ndays: [\"p+7..p\"]\n---\n", "r3.md:3: range \"p+7..p\" ends before it starts"));
@@ -663,9 +684,9 @@ int main() {
     const bcal::Entry& n = c.add_entry(entry("Nicholas", {{D("25.12"), "feast"}, {D("p+7"), "relics"}, {D("30.02"), "never"}}));
     c.add_entry(entry("Ann", {{D("25.12"), ""}, {D("01.01"), ""}}));
     CHECK(n.name == "Nicholas" && n.days.size() == 3);
-    CHECK(c.at(1, 7).entries.size() == 2 && c.at(1, 7).entries[0] == &n);      // 25.12 + 13 days, in the order added
-    CHECK(c.at(1, 7).entries[1]->name == "Ann" && c.at(1, 14).entries[0]->name == "Ann");  // 01.01 + 13
-    CHECK(c.at(4, 19).entries.size() == 1 && c.at(4, 19).entries[0] == &n);        // Pascha 12.04 + 7
+    CHECK(c.at(1, 7).entries.size() == 2 && c.at(1, 7).entries[0].entry == &n);      // 25.12 + 13 days, in the order added
+    CHECK(c.at(1, 7).entries[1].entry->name == "Ann" && c.at(1, 14).entries[0].entry->name == "Ann");  // 01.01 + 13
+    CHECK(c.at(4, 19).entries.size() == 1 && c.at(4, 19).entries[0].entry == &n);        // Pascha 12.04 + 7
     CHECK(c.at(1, 8).entries.empty() && !c.at(1, 7).has_rule());                                      // separate from the rules
     c.add_day(D("25.12"), "x");
     CHECK(c.at(1, 7).has_rule() && c.at(1, 7).entries.size() == 2);
@@ -674,13 +695,13 @@ int main() {
     CHECK(total == 4);                                                                               // 30.02 never exists
     // the entries survive a move, the days still point to them
     bcal::YearCalendar moved(std::move(c));
-    CHECK(moved.at(1, 7).entries[0]->name == "Nicholas" && moved.at(1, 7).entries[0]->days.size() == 3);
+    CHECK(moved.at(1, 7).entries[0].entry->name == "Nicholas" && moved.at(1, 7).entries[0].entry->days.size() == 3);
     bcal::YearCalendar twice(2026);
     twice.add_entry(entry("Twice", {{D("01.03"), "a"}, {D("01.03"), "b"}}));
-    CHECK(twice.at(3, 1).entries.size() == 1);   // listed once
+    CHECK(twice.at(3, 1).entries.size() == 2 && twice.at(3, 1).entries[1].day->title == "b");   // every item
     bcal::YearCalendar leap(2028);                       // 29.02 exists
     leap.add_entry(entry("Leap", {{D("29.02"), ""}, {D("p+3<fri"), ""}}));
-    CHECK(leap.at(2, 29).entries.size() == 1 && leap.at(2, 29).entries[0]->name == "Leap");
+    CHECK(leap.at(2, 29).entries.size() == 1 && leap.at(2, 29).entries[0].entry->name == "Leap");
     bcal::YearCalendar leap13(2028, 13);
     leap13.add_entry(entry("Leap", {{D("29.02"), ""}}));
     CHECK(leap13.at(3, 13).entries.size() == 1 && leap13.at(2, 29).entries.empty());
@@ -694,7 +715,7 @@ int main() {
     bcal::YearCalendar target(2026), source(2027);
     source.add_entry(entry("Moved", {{D("01.01"), ""}}));
     target = std::move(source);
-    CHECK(target.year() == 2027 && target.at(1, 1).entries[0]->name == "Moved");
+    CHECK(target.year() == 2027 && target.at(1, 1).entries[0].entry->name == "Moved");
     // ranges: on every day, the ends included, shifted, over New Year, once per day
     bcal::YearCalendar r(2026, 13);
     r.add_entry(entry("Span", {{D("25.12"), "", D("27.12")}, {D("29.12"), "", D("02.01")}, {D("p"), "", D("p+1")}}));
@@ -711,8 +732,13 @@ int main() {
     bcal::YearCalendar nonexistent(2026);
     nonexistent.add_entry(entry("Never", {{D("29.02"), "", D("05.03")}}));
     CHECK(nonexistent.at(3, 1).entries.empty() && nonexistent.at(3, 5).entries.empty());   // 29.02.2026 does not exist
+    bcal::YearCalendar lent(2026);
+    lent.add_entry(entry("Lent", {{D("p-7"), "", D("p-1"), {0, 1, 2, 3, 4}}, {D("p-7"), "", D("p-1"), {5, 6}}}));
+    CHECK(lent.at(4, 5).entries.size() == 1 && lent.at(4, 5).entries[0].day->apply_to == bcal::Weekdays({5, 6}));   // Sunday
+    CHECK(lent.at(4, 6).entries.size() == 1 && lent.at(4, 6).entries[0].day->apply_to == bcal::Weekdays({0, 1, 2, 3, 4}));
+    CHECK(lent.at(4, 10).entries.size() == 1 && lent.at(4, 11).entries.size() == 1 && lent.at(4, 12).entries.empty());
     r.add_entry(entry("Overlap", {{D("25.12"), "", D("26.12")}, {D("26.12"), "", D("27.12")}}));
-    CHECK(r.at(1, 8).entries.size() == 2 && r.at(1, 8).entries[1]->name == "Overlap");   // listed once
+    CHECK(r.at(1, 8).entries.size() == 3 && r.at(1, 8).entries[2].entry->name == "Overlap");   // every item of an entry
     // a day of the previous year's date shifted into this year
     bcal::YearCalendar y(2027, 13);
     y.add_entry(entry("Dec", {{D("25.12"), ""}}));

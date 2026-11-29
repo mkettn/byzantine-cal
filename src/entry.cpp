@@ -40,6 +40,20 @@ int key_line(const YAML::Node& map, const char* key, int base) {
   return line_of(map, base);
 }
 
+nlohmann::json to_json(const YAML::Node& n) {
+  if (n.IsSequence()) {
+    auto array = nlohmann::json::array();
+    for (const auto& item : n) array.push_back(to_json(item));
+    return array;
+  }
+  if (n.IsMap()) {
+    auto object = nlohmann::json::object();
+    for (const auto& kv : n) object[kv.first.as<std::string>()] = to_json(kv.second);
+    return object;
+  }
+  return n.IsNull() ? nlohmann::json(nullptr) : nlohmann::json(n.Scalar());
+}
+
 Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
   if (!root.IsMap()) fail(file, line_of(root, base), "an entry must be a map with name and days");
 
@@ -65,33 +79,75 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
   if (!days.IsSequence() || days.size() == 0)
     fail(file, key_line(root, "days", base), "days must be a list with at least one date");
 
-  auto add = [&](const YAML::Node& at, const std::string& date, const std::string& title) {
+  // The annotations of a day item: a title, apply_to, and anything else as data.
+  auto annotate = [&](EntryDay& entry_day, const YAML::Node& at, const YAML::Node& value) {
+    const std::string date = at.Scalar();
+    auto title = [&](const YAML::Node& n) {
+      if (!n.IsScalar() || n.Scalar().empty())
+        fail(file, line_of(at, base), "the title of \"" + date + "\" must be non-empty text");
+      return n.Scalar();
+    };
+    if (!value.IsMap()) {
+      entry_day.title = title(value);
+      return;
+    }
+    for (const auto& kv : value) {
+      if (!kv.first.IsScalar()) fail(file, line_of(kv.first, base), "annotation names must be text");
+      const std::string key = kv.first.Scalar();
+      if (key == "title") {
+        entry_day.title = title(kv.second);
+      } else if (key == "apply_to") {
+        entry_day.apply_to.clear();
+        auto add_weekdays = [&](const YAML::Node& n) {
+          std::string err;
+          if (n.IsScalar()) {
+            const Weekdays set = parse_weekday_key(n.Scalar(), err);
+            if (err.empty()) entry_day.apply_to.insert(set.begin(), set.end());
+          } else {
+            err = "weekdays must be text";
+          }
+          if (!err.empty()) fail(file, line_of(n, base), "apply_to: " + err);
+        };
+        if (kv.second.IsSequence())
+          for (const auto& n : kv.second) add_weekdays(n);
+        else
+          add_weekdays(kv.second);
+      } else if (kv.second.IsNull()) {
+        fail(file, line_of(kv.first, base), "the annotation \"" + key + "\" has no value" +
+                 (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
+      } else {
+        entry_day.data[key] = to_json(kv.second);
+      }
+    }
+  };
+  auto add = [&](const YAML::Node& at, const std::string& date, const YAML::Node& value) {
     const auto pos = date.find("..");
     auto parse = [&](const std::string& text) {
       const auto parsed = parse_day(text);
       if (!parsed.day) fail(file, line_of(at, base), "invalid date: " + parsed.error);
       return *parsed.day;
     };
+    EntryDay entry_day;
     if (pos == std::string::npos) {
-      entry.days.push_back({parse(date), title, std::nullopt});
-      return;
+      entry_day.day = parse(date);
+    } else {
+      if (date.find("..", pos + 2) != std::string::npos)
+        fail(file, line_of(at, base), "range \"" + date + "\" has more than one \"..\"");
+      entry_day.day = parse(date.substr(0, pos));
+      entry_day.end = parse(date.substr(pos + 2));
+      if (ends_before_start(entry_day.day, *entry_day.end))
+        fail(file, line_of(at, base), "range \"" + date + "\" ends before it starts");
     }
-    if (date.find("..", pos + 2) != std::string::npos)
-      fail(file, line_of(at, base), "range \"" + date + "\" has more than one \"..\"");
-    const Day start = parse(date.substr(0, pos)), end = parse(date.substr(pos + 2));
-    if (ends_before_start(start, end))
-      fail(file, line_of(at, base), "range \"" + date + "\" ends before it starts");
-    entry.days.push_back({start, title, end});
+    if (value.IsDefined()) annotate(entry_day, at, value);
+    entry.days.push_back(std::move(entry_day));
   };
   for (const auto& item : days) {
     if (item.IsScalar()) {
-      add(item, item.Scalar(), "");
+      add(item, item.Scalar(), YAML::Node(YAML::NodeType::Undefined));
     } else if (item.IsMap()) {
       for (const auto& kv : item) {
         if (!kv.first.IsScalar()) fail(file, line_of(kv.first, base), "a date must be text");
-        if (!kv.second.IsScalar() || kv.second.Scalar().empty())
-          fail(file, line_of(kv.first, base), "the title of \"" + kv.first.Scalar() + "\" must be non-empty text");
-        add(kv.first, kv.first.Scalar(), kv.second.Scalar());
+        add(kv.first, kv.first.Scalar(), kv.second);
       }
     } else {
       fail(file, line_of(item, base), "a day must be a date or \"date: title\"");

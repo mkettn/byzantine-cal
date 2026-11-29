@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "day.h"
 
 namespace bcal {
@@ -12,6 +14,8 @@ struct EntryDay {
   Day day;                 // the first day
   std::string title;       // empty without one
   std::optional<Day> end;  // the last day of a range
+  Weekdays apply_to = all_weekdays();  // the weekdays of the range the entry is on
+  nlohmann::json data = nlohmann::json::object();  // the other annotations, without a value of their own
 };
 
 struct Entry {

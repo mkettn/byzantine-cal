@@ -124,8 +124,9 @@ YAML.
   Pascha, not shifted by the offset.
 - **Entries:** `add_entry()` hands an `Entry` ([Entries](entries.md)) to the calendar, which keeps it, and
   puts it on its days, with the same rules for the offset, Pascha-relative dates and New Year as
-  `add_day()`. A `CalendarDay` has the list `entries` of read-only pointers to the entries on it,
-  each once. The entries belong to the calendar, so a `YearCalendar` can be moved but not copied.
+  `add_day()`. A `CalendarDay` has the list `entries` of an `EntryRef` for every item of an entry's
+  `days` that is on it (read-only pointers to the `Entry` and the `EntryDay`), in the order they were
+  added. The entries belong to the calendar, so a `YearCalendar` can be moved but not copied.
 - **Errors:** the constructor throws `std::invalid_argument` for a year outside 1..9999, and `at()`
   throws `std::out_of_range` for a date that is not in the year.
 
