@@ -90,6 +90,8 @@ if(BUILD_TESTING)
                 "<h3>2026-01-19, Monday</h3>.+<h4>Theophany</h4>.+<p>The \\*baptism\\* of the Lord.</p>")
   bcal_generate(gen_events_md "${OLD}|${CFG}/bcal.yaml" 0 "" events.md
                 "## January.+### 2026-01-19, Monday.+#### Theophany.+The \\*baptism\\* of the Lord.")
+  bcal_generate(gen_calendar "${OLD}|${CFG}/calendar.yaml" 0 "" calendar.txt
+                "January.+-,.-,.-,.1,.2,.3,.4,./.5,.6,.7\\*,.+February.+/.23\\*,.24\\*,.25\\*,.26\\*,.27\\*,.28\\*,.-,./.+March.+/.30\\*,.31\\*,.-,.-,.-,.-,.-,./")
   bcal_generate(gen_events_ics "${OLD}|${CFG}/bcal.yaml" 0 "" events-2026.en_US.ics
                 "DTSTART;VALUE=DATE:20260119.+SUMMARY:Theophany.+DESCRIPTION:The \\*baptism")
   # The line ends of an output: the template's (preserve), or crlf, lf; and fold() in a template.
@@ -132,7 +134,7 @@ if(BUILD_TESTING)
   bcal_generate(lang_circular_fallback "${OLD}|${CFG}/circular.yaml" 0 "already read" events.md "## January")
   bcal_expect_args(lang_file_invalid "${OLD}|${CFG}/bad-lang.yaml" 1 "en_US.yaml:1: months must be a list of 12 names")
   # The outputs of the project
-  bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use fasting or events.")
+  bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use events or calendar.")
   bcal_expect_args(output_bad_line_mode "${OLD}|${CFG}/bad-line-mode.yaml" 1 "bad-line-mode.yaml:5: line_mode must be preserve, crlf or lf")
   bcal_expect_args(output_none "${OLD}|${CFG}/no-outputs.yaml" 1 "no outputs to generate")
   bcal_expect_args(output_clash "${OLD}|-o|${OUT}/clash|${CFG}/clash.yaml" 1 "two outputs are written to same.md")

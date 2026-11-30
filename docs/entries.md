@@ -81,8 +81,8 @@ days:
   not mixed. Without it a range applies to every day. In a one-line map (`{...}`) a comma ends a
   value, so a list needs quotes: `{apply_to: "sat,sun"}`. Without them `sun` would be an annotation
   without a value, which is an error.
-- **`fasting`** is the fasting rule of the days, for example `no_meat`. The fasting backend shows the
-  days that have one (see [Templates](templates.md#the-fasting-backend)); it is not checked here.
+- **`fasting`** is the fasting rule of the days, for example `no_meat`. The shipped fasting templates show
+  the days that have one (see [Templates](templates.md#the-calendar-backend)); it is not checked here.
 - **Anything else** (`note`, ...) is data, and is kept as JSON in `EntryDay::data`:
   maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked
   here; what it means is for the output that uses it. An annotation needs a value.

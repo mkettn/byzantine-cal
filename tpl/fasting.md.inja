@@ -2,12 +2,22 @@
 
 {{ escape_markdown(ui.pascha) }}: {{ pascha }}
 %% for month in months
+%% set has_rule = false
+%% for day in month.days
+%% if existsIn(day, "fasting")
+%% set has_rule = true
+%% endif
+%% endfor
+%% if has_rule
 
 ## {{ escape_markdown(month.name) }}
 
 | {{ escape_markdown(ui.date) }} | {{ escape_markdown(ui.weekday) }} | {{ escape_markdown(ui.fasting) }} | {{ escape_markdown(ui.reason) }} |
 |------|---------|------|------|
 %% for day in month.days
+%% if existsIn(day, "fasting")
 | {{ day.date }} | {{ escape_markdown(day.weekday_name) }} | {{ escape_markdown(day.fasting) }} | {{ escape_markdown(day.label) }} |
+%% endif
 %% endfor
+%% endif
 %% endfor

@@ -20,7 +20,7 @@ entries:               # files and directories with entries
   - entries
   - fasting.yaml
 outputs:               # what to generate
-  - {backend: fasting, template: fasting.html.inja}
+  - {backend: calendar, template: fasting.html.inja}
   - {backend: events, template: events.ics.inja, file: events-$year.ics, line_mode: crlf}
 ```
 
@@ -68,7 +68,7 @@ lang_dir:
 language: en_US
 entries: [entries]
 outputs:
-  - {backend: fasting, template: fasting.html.inja}
+  - {backend: calendar, template: fasting.html.inja}
   - {backend: events, template: events.md.inja}
 ```
 
