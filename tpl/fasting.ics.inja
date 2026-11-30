@@ -3,13 +3,23 @@ VERSION:2.0
 PRODID:-//byzantine-cal//{{ year }}//EN
 CALSCALE:GREGORIAN
 %% for day in days
-%% if existsIn(day, "fasting")
+%% if existsIn(day.data, "fasting")
+%% set label = ""
+%% for e in day.entries
+%% if existsIn(e.data, "fasting")
+%% if e.title != ""
+%% set label = e.title
+%% else
+%% set label = e.name
+%% endif
+%% endif
+%% endfor
 BEGIN:VEVENT
 UID:{{ day.date_basic }}-fasting@byzantine-cal
 DTSTAMP:{{ day.date_basic }}T000000Z
 DTSTART;VALUE=DATE:{{ day.date_basic }}
-{{ fold("SUMMARY:" + escape_ics(day.fasting), 75) }}
-{{ fold("DESCRIPTION:" + escape_ics(day.label), 75) }}
+{{ fold("SUMMARY:" + escape_ics(day.data.fasting), 75) }}
+{{ fold("DESCRIPTION:" + escape_ics(label), 75) }}
 END:VEVENT
 %% endif
 %% endfor

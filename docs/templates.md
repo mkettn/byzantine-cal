@@ -66,13 +66,15 @@ A day has:
 |---|---|
 | `entries` | The list of the events backend, empty if nothing is on the day. |
 | `data` | The annotations of all items on the day in one map. A later item replaces the value of a key as a whole. Values keep their type: a list stays a list. |
-| `fasting` | The `fasting` annotation of the last item on the day that has one (see [Entries](entries.md#annotations)), as text, or as JSON if it is not text. Only on a day with a rule. |
-| `label` | The title of that item, or the name of its entry without a title. Only on a day with a rule. |
 
-To test for a rule, use `existsIn(day, "fasting")`, or `existsIn(day.data, "fasting")` for any other
-annotation: `day.data.fasting` is an error on a day without one. The shipped fasting templates skip
-the days without a rule, and the months that have none. A `filter` that leaves no entry with a rule
-gives an empty fasting calendar.
+`day.data.fasting` is an error on a day without that annotation: test with `existsIn(day.data, "fasting")`.
+Any annotation is available this way: the backend does not know what they mean.
+
+The fasting calendar is an application of this backend, with templates of its own. The shipped
+`fasting.*.inja` templates read the `fasting` annotation (the rule of the last item on the day that
+has one, as text, or as JSON if it is not text) and use the title of that item, or the name of its
+entry without a title, as the reason. They skip the days without a rule and the months that have none.
+A `filter` that leaves no entry with a rule gives an empty fasting calendar.
 
 Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
 cells. A cell is a day, with or without entries, or `null` before the 1st and after the last day. A
@@ -96,7 +98,8 @@ Every day has:
 ## Syntax
 
 The inja built-ins are available (`for`, `if`, `length`, `upper`, ...), see its documentation. The
-program adds:
+program adds the following. The `escape_*` functions take a value that is not text, a list or a
+number, as its JSON text:
 
 - **`escape_markdown(text)`** puts a backslash before every character that has a meaning in
   Markdown, and turns newlines into `<br>`. Use it for anything that is not controlled by the

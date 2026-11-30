@@ -123,7 +123,7 @@ int main() {
     CHECK(bcal::escape_markdown("plain text 123") == "plain text 123");
     CHECK(bcal::escape_markdown("a\nb\r\nc") == "a<br>b<br>c" && bcal::escape_markdown("") == "");
     CHECK(render("{{ escape_markdown(\"a|b_c\") }}") == "a\\|b\\_c");
-    CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown(1) }}"); }));
+    CHECK(render("{{ escape_markdown([\"a\", 1]) }}") == "\\[\"a\",1\\]");   // not text: as JSON
     CHECK(throws<bcal::TemplateError>([&] { render("{% if %}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ no_such_value }}"); }));
     // any failure caused by a template, e.g. a list that cannot be allocated
@@ -185,22 +185,22 @@ int main() {
     const auto& nativity = j["months"][0]["days"][0];                  // 25.12.2025 + 13
     CHECK(nativity["date"] == "2026-01-07" && nativity["date_basic"] == "20260107" && nativity["weekday"] == 3);
     CHECK(nativity["weekday_name"] == "Wednesday" && nativity["day"] == 7 && nativity["month"] == 1);
-    CHECK(nativity["fasting"] == "no_oil" && nativity["label"] == "Later");   // the last item with a rule wins
+    CHECK(nativity["data"]["fasting"] == "no_oil" && nativity["entries"].size() == 2);   // the last item with a rule wins
     CHECK(j["months"][1]["days"].size() == 5 && j["months"][1]["days"][0]["date"] == "2026-02-23");   // Mon-Fri of Lent
-    CHECK(j["months"][1]["days"][0]["fasting"] == "no_meat" && j["months"][1]["days"][0]["label"] == "Rules");
+    CHECK(j["months"][1]["days"][0]["data"]["fasting"] == "no_meat" && j["months"][1]["days"][0]["entries"][0]["name"] == "Rules");
     CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 12);   // 7 weeks of Lent, 7 Jan and 13 April; all months
-    CHECK(j["months"][3]["days"].back()["fasting"] == "[\"a\",\"b\"]");   // not text: as JSON
+    CHECK(j["months"][3]["days"].back()["data"]["fasting"] == nlohmann::json::array({"a", "b"}));   // as it is
     const auto& cal = j;
     const auto& feb = cal["months"][1];                                // February 2026 starts on a Sunday
-    CHECK(feb["days"].size() == 5 && feb["days"][0]["date"] == "2026-02-23" && feb["days"][0]["fasting"] == "no_meat" && feb["days"][0]["label"] == "Rules");
+    CHECK(feb["days"].size() == 5 && feb["days"][0]["date"] == "2026-02-23" && feb["days"][0]["data"]["fasting"] == "no_meat");
     CHECK(cal["months"][4]["days"].empty() && cal["months"][4]["weeks"].size() == 5);   // May: a grid, but no rule
-    CHECK(cal["days"][0]["date"] == "2026-01-07" && cal["days"][0]["fasting"] == "no_oil" && cal["days"][0]["label"] == "Later");
+    CHECK(cal["days"][0]["date"] == "2026-01-07" && cal["days"][0]["data"]["fasting"] == "no_oil");
     CHECK(cal["months"][11]["weeks"].back()[3]["date"] == "2026-12-31");
     bcal::YearCalendar other(2026, 0);                                 // an entry without a rule is on a day as well
     other.add_entry(make_entry("Saint", "saint", {{D("06.12"), "", std::nullopt, bcal::all_weekdays(), {{"link", "https://x"}}}}));
     const auto saints = bcal::find_backend("calendar").model(other, lang());
     CHECK(saints["days"].size() == 1 && saints["days"][0]["date"] == "2026-12-06" && saints["days"][0]["data"]["link"] == "https://x");
-    CHECK(!saints["days"][0].contains("fasting") && saints["months"][11]["days"].size() == 1 && saints["months"][0]["days"].empty());
+    CHECK(!saints["days"][0]["data"].contains("fasting") && saints["months"][11]["days"].size() == 1 && saints["months"][0]["days"].empty());
     CHECK(text_of("calendar", "fasting.md.inja", other).find("## ") == std::string::npos);   // no rule: no month, no row
     bcal::YearCalendar mixed(2026, 0);                                 // a rule day and a day without one in a month
     mixed.add_entry(make_entry("R", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), {{"fasting", "x"}}}}));
@@ -209,7 +209,7 @@ int main() {
       const auto out = text_of("calendar", t, mixed);
       CHECK((out.find("2026-01-01") != std::string::npos || out.find("20260101") != std::string::npos) && out.find("2026-01-02") == std::string::npos && out.find("20260102") == std::string::npos);
     }
-    CHECK(feb["weeks"][4][0] == feb["days"][0] && !feb["weeks"][0][6].contains("fasting"));   // a cell is the day of `days`
+    CHECK(feb["weeks"][4][0] == feb["days"][0]);   // a cell is the day of `days`
     CHECK(feb["name"] == "February" && feb["weeks"].size() == 5 && feb["weeks"][0][5].is_null() && feb["weeks"][0][6]["day"] == 1);
     CHECK(feb["weeks"][0][6]["entries"].empty() && feb["weeks"][4][0]["date"] == "2026-02-23" && feb["weeks"][4][0]["weekday"] == 1);
     CHECK(feb["weeks"][4][0]["entries"].size() == 1 && feb["weeks"][4][0]["entries"][0]["data"]["fasting"] == "no_meat");

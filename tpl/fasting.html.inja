@@ -10,7 +10,7 @@
 %% for month in months
 %% set has_rule = false
 %% for day in month.days
-%% if existsIn(day, "fasting")
+%% if existsIn(day.data, "fasting")
 %% set has_rule = true
 %% endif
 %% endfor
@@ -22,8 +22,18 @@
 </thead>
 <tbody>
 %% for day in month.days
-%% if existsIn(day, "fasting")
-<tr><td>{{ day.date }}</td><td>{{ escape_html(day.weekday_name) }}</td><td>{{ escape_html(day.fasting) }}</td><td>{{ escape_html(day.label) }}</td></tr>
+%% if existsIn(day.data, "fasting")
+%% set label = ""
+%% for e in day.entries
+%% if existsIn(e.data, "fasting")
+%% if e.title != ""
+%% set label = e.title
+%% else
+%% set label = e.name
+%% endif
+%% endif
+%% endfor
+<tr><td>{{ day.date }}</td><td>{{ escape_html(day.weekday_name) }}</td><td>{{ escape_html(day.data.fasting) }}</td><td>{{ escape_html(label) }}</td></tr>
 %% endif
 %% endfor
 </tbody>

@@ -98,6 +98,9 @@ std::string apply_line_mode(const std::string& text, const std::string& mode) {
   return out;
 }
 
+// A value as text for the escape functions: text as it is, anything else as JSON.
+static std::string text_of(const nlohmann::json& value) { return value.is_string() ? value.get<std::string>() : value.dump(); }
+
 std::string render_template(const nlohmann::json& model, const std::string& template_text) {
   try {
     inja::Environment env;
@@ -105,10 +108,10 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     env.set_trim_blocks(true);
     env.set_lstrip_blocks(true);
     env.add_callback("escape_markdown", 1, [](inja::Arguments& args) {
-      return escape_markdown(args.at(0)->get<std::string>());
+      return escape_markdown(text_of(*args.at(0)));
     });
     env.add_callback("escape_html", 1, [](inja::Arguments& args) {
-      return escape_html(args.at(0)->get<std::string>());
+      return escape_html(text_of(*args.at(0)));
     });
     env.add_callback("fold", 2, [](inja::Arguments& args) {
       const int octets = args.at(1)->get<int>();
@@ -116,7 +119,7 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
       return fold_lines(args.at(0)->get<std::string>(), static_cast<size_t>(octets));
     });
     env.add_callback("escape_ics", 1, [](inja::Arguments& args) {
-      return escape_ics(args.at(0)->get<std::string>());
+      return escape_ics(text_of(*args.at(0)));
     });
     return env.render(template_text, model);
   } catch (const std::exception& e) {
