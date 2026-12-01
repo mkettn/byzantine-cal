@@ -619,6 +619,26 @@ int main() {
           nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
     const auto ne = load_one(sb.write("ne.md", "---\nname: N\ndays: [\"03.10!\", {\"05.10!..07.10\": T}]\n---\n"));
     CHECK(ne.days[0].day.no_offset && ne.days[1].day.no_offset && ne.days[1].end && !ne.days[1].end->no_offset);   // in an entry
+    {   // <field>.<language> in the header and in the annotations of a day
+      const auto file = sb.write("tr.md",
+          "---\nname: Nicholas\nname.de_DE: Nikolaus\nname.en_US: Nicholas (en)\ntype: saint\nrank: great\nrank.de_DE: hoch\nonly.de_DE: nur\nv.bar: 1\n"
+          "days:\n  - \"06.12\": {title: Feast day, title.de_DE: Gedenktag, fasting: no_oil, fasting.de_DE: no_wine, note.en_US: x, rule.de_DE: y}\n"
+          "  - \"07.12\": Plain\n---\n");
+      const auto de = bcal::load_entry_file(file, "de_DE").at(0);
+      CHECK(de.name == "Nikolaus" && de.fields["name"] == "Nikolaus" && de.fields["rank"] == "hoch" && de.fields["only"] == "nur" && de.type == "saint");
+      CHECK(de.fields.size() == 5 && !de.fields.contains("name.de_DE") && !de.fields.contains("name.en_US") && de.fields["v.bar"] == "1");   // "bar" is not a language
+      CHECK(de.days[0].title == "Gedenktag" && de.days[0].data == nlohmann::json({{"fasting", "no_wine"}, {"rule", "y"}}) && de.days[1].title == "Plain");
+      CHECK(bcal::matches(de, {{"rank", {"hoch"}}}) && !bcal::matches(de, {{"rank", {"great"}}}));   // the filter compares the resolved value
+      const auto en = bcal::load_entry_file(file, "en_US").at(0);
+      CHECK(en.name == "Nicholas (en)" && en.fields["rank"] == "great" && !en.fields.contains("only") && en.days[0].title == "Feast day");
+      CHECK(en.days[0].data == nlohmann::json({{"fasting", "no_oil"}, {"note", "x"}}));
+      const auto none = bcal::load_entry_file(file).at(0);   // no language: the plain fields
+      CHECK(none.name == "Nicholas" && none.fields["rank"] == "great" && none.fields.size() == 4 && none.days[0].title == "Feast day");
+      CHECK(bcal::load_entry_file(file, "fr_FR").at(0).name == "Nicholas");
+      CHECK(bcal::load_entry_file(sb.write("tr2.yaml", "name: A\nname.de: B\ndays: [\"01.01\"]\n"), "de").at(0).name == "B");   // any language name
+      const auto empty = sb.write("tr3.md", "---\nname: A\nname.de_DE: \"\"\ndays: [\"01.01\"]\n---\n");   // checked when it is the one used
+      CHECK(throws<std::invalid_argument>([&] { bcal::load_entry_file(empty, "de_DE"); }) && bcal::load_entry_file(empty, "en_US").at(0).name == "A");
+    }
     CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
     CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [sat, sun]}\n---\n", "a10.md:4: apply_to must be text"));
     CHECK(bad("a12.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: \"\"}\n---\n", "a12.md:4: apply_to:"));

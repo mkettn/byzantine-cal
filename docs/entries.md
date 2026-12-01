@@ -87,6 +87,32 @@ days:
   maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked
   here; what it means is for the output that uses it. An annotation needs a value.
 
+## Languages
+
+An entry can have its texts for several languages. A key `<field>.<language>`, for example
+`name.de_DE`, is the value of `<field>` for that language. With `--lang=de_DE` it replaces `name`,
+and without it the plain `name` is used. It works for the fields of the header (`name`, `type`,
+any other field) and for the annotations of a day (`title`, `note`, ...):
+
+```yaml
+name: Nicholas of Myra
+name.de_DE: Nikolaus von Myra
+type: saint
+days:
+  - "06.12": {title: Feast day, title.de_DE: Gedenktag}
+  - "p-48..p-1": {fasting: no_oil, title: Great Lent, title.de_DE: Große Fastenzeit}
+```
+
+The dates and the rules are written once, so the calendars of all languages are the same. The
+templates and the `filter` of an output see the value of the language of the run: the keys with a
+language are not fields of their own. The language is compared exactly (`de_AT` does not use
+`name.de_DE`), and there are no fallbacks. A key is `<field>.<language>` if its last part is the
+language of the run, or looks like `de_DE` (lowercase letters, `_`, uppercase letters). Any other
+key with a dot stays as it is. `name` is required and is the text for the languages without one.
+
+The text after the header of a `.md` entry is the same for every language. `lang` still selects an
+entry that exists in one language only.
+
 An invalid file is an error with the file and line, like an invalid project file, also if its
 entries are ignored because of their `lang`.
 
@@ -95,9 +121,10 @@ entries are ignored because of their `lang`.
 `load_entry_file()`, `load_entries()` and `load_entry_paths()` (`src/entry.h`) read a file, a directory
 and a list of files and directories into `Entry`s with the `name`, `type`, `lang`, `description`,
 `days` and the `file`. An item of `days` (`EntryDay`) has a `Day`, an optional `end` for a range, a
-`title`, the weekdays it `apply_to` and the other annotations as `data`. `load_entries()` and
-`load_entry_paths()` take the language to select as an optional second argument, compared exactly
-(`de_de` is not `de_DE`). They throw `std::invalid_argument` for an invalid file and
+`title`, the weekdays it `apply_to` and the other annotations as `data`. The three functions take the
+language as an optional last argument, compared exactly (`de_de` is not `de_DE`): the texts of that
+language are used, see [Languages](#languages), and `load_entries()` and `load_entry_paths()` leave
+out the entries of another `lang`. They throw `std::invalid_argument` for an invalid file and
 `ConfigFileError` for one that cannot be read.
 
 `YearCalendar::add_entry()` puts an entry on its days, see [Dates](dates.md#using-it-from-c).

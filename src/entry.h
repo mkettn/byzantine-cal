@@ -39,7 +39,8 @@ bool matches(const Entry& entry, const EntryFilter& filter);
 // The entries of a file: a .md file has one entry, a .yaml file one for each YAML document.
 // Throws std::invalid_argument, with the line, for an invalid file and ConfigFileError if it
 // cannot be read.
-std::vector<Entry> load_entry_file(const std::filesystem::path& file);
+std::vector<Entry> load_entry_file(const std::filesystem::path& file,
+                                   const std::optional<std::string>& language = std::nullopt);
 
 // The entries of files and directories (see load_entries), in the order of the list. A file is
 // read as load_entry_file does, and the entries of another language are left out as well.
