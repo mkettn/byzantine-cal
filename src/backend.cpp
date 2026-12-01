@@ -1,6 +1,8 @@
 #include "backend.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <filesystem>
 #include <utility>
 
 #include "byzantine_cal_config.h"
@@ -22,8 +24,14 @@ nlohmann::json day_json(const std::chrono::year_month_day& date, const Language&
           {"weekday", weekday}, {"weekday_name", language.weekday(weekday)}};
 }
 
-// year, offset_days, pascha and ui, and the days that have something to show: `days` is the
-// list, `months` the months that have some, each with its days.
+// year, offset_days, pascha and ui.
+nlohmann::json base_model(const YearCalendar& calendar, const Language& language) {
+  return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
+          {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()}};
+}
+
+// The base model, and the days that have something to show: `days` is the list, `months` the months
+// that have some, each with its days.
 nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
                         const std::function<bool(const CalendarDay&, nlohmann::json&)>& fill) {
   nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array();
@@ -36,9 +44,10 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
     months.back()["days"].push_back(json);
     days.push_back(std::move(json));
   }
-  return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
-          {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()},
-          {"days", std::move(days)}, {"months", std::move(months)}};
+  auto model = base_model(calendar, language);
+  model["days"] = std::move(days);
+  model["months"] = std::move(months);
+  return model;
 }
 
 nlohmann::json entries_json(const CalendarDay& day) {
@@ -98,9 +107,38 @@ class CalendarBackend : public Backend {
       if (week.size() == 7) end_week();
     }
     if (!week.empty()) end_week();
-    return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
-            {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()},
-            {"days", std::move(days)}, {"months", std::move(months)}};
+    auto model = base_model(calendar, language);
+    model["days"] = std::move(days);
+    model["months"] = std::move(months);
+    return model;
+  }
+};
+
+// The files that the entries come from: for each one its path and the entries of it. The entries are the
+// ones of the calendar, so the filter of the output selects the files.
+class FilesBackend : public Backend {
+ public:
+  std::string name() const override { return "files"; }
+
+  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+    auto model = base_model(calendar, language);
+    nlohmann::json files = nlohmann::json::array();
+    std::vector<std::filesystem::path> seen;
+    for (const auto& entry : calendar.entries()) {
+      const auto path = std::filesystem::absolute(entry.file).lexically_normal();
+      auto at = std::find(seen.begin(), seen.end(), path);
+      if (at == seen.end()) {
+        seen.push_back(path);
+        at = seen.end() - 1;
+        files.push_back({{"path", path.string()}, {"directory", path.parent_path().string()}, {"name", path.filename().string()},
+                         {"stem", path.stem().string()}, {"extension", path.extension().string()},
+                         {"entries", nlohmann::json::array()}});
+      }
+      files[static_cast<size_t>(at - seen.begin())]["entries"].push_back(
+          {{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields}});
+    }
+    model["files"] = std::move(files);
+    return model;
   }
 };
 
@@ -109,9 +147,11 @@ class CalendarBackend : public Backend {
 const Backend& find_backend(const std::string& name) {
   static const EventsBackend events;
   static const CalendarBackend calendar;
-  for (const Backend* backend : {static_cast<const Backend*>(&events), static_cast<const Backend*>(&calendar)})
+  static const FilesBackend files;
+  for (const Backend* backend : {static_cast<const Backend*>(&events), static_cast<const Backend*>(&calendar),
+                                 static_cast<const Backend*>(&files)})
     if (backend->name() == name) return *backend;
-  throw ConfigError("unknown backend \"" + name + "\" (use events or calendar)");
+  throw ConfigError("unknown backend \"" + name + "\" (use events, calendar or files)");
 }
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,

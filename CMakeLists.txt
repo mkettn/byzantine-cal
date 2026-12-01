@@ -129,6 +129,9 @@ if(BUILD_TESTING)
   # name.<lang> and title.<lang>: the texts of the language of the run, the dates once.
   bcal_generate(translated_en "${CFG}/translated.yaml|--year=2026" 0 "" events.md "#### Nicholas of Myra: Feast day" "Nikolaus")
   bcal_generate(translated_de "${CFG}/translated.yaml|--year=2026|--lang=de_DE" 0 "" events.md "#### Nikolaus von Myra: Gedenktag" "Nicholas")
+  # The files of the entries, for a script: the filter selects them.
+  bcal_generate(files_script "${CFG}/files.yaml|--year=2026" 0 "" files.sh "#!/bin/sh.+pandoc '/[^']*/nicholas.md' -o 'nicholas.html'")
+  bcal_generate(files_filtered "${CFG}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   bcal_expect_args(lang_without_year "--lang=de_DE|${CFG}/bcal.yaml" 3 "need --year")
   bcal_expect_args(lang_unknown "${OLD}|--lang=fr_FR|${CFG}/bcal.yaml" 2 "cannot find the language file fr_FR.yaml in the lang_dir of ")
   bcal_expect_args(lang_not_set "${OLD}|${CFG}/no-language.yaml" 1 "no language: set language: in the project file or use --lang")
@@ -137,7 +140,7 @@ if(BUILD_TESTING)
   bcal_generate(lang_circular_fallback "${OLD}|${CFG}/circular.yaml" 0 "already read" events.md "## January")
   bcal_expect_args(lang_file_invalid "${OLD}|${CFG}/bad-lang.yaml" 1 "en_US.yaml:1: months must be a list of 12 names")
   # The outputs of the project
-  bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use events or calendar.")
+  bcal_expect_args(output_unknown_backend "${OLD}|${CFG}/bad-backend.yaml" 1 "unknown backend \"nope\" .use events, calendar or files.")
   bcal_expect_args(output_bad_line_mode "${OLD}|${CFG}/bad-line-mode.yaml" 1 "bad-line-mode.yaml:5: line_mode must be preserve, crlf or lf")
   bcal_expect_args(output_none "${OLD}|${CFG}/no-outputs.yaml" 1 "no outputs to generate")
   bcal_expect_args(output_clash "${OLD}|-o|${OUT}/clash|${CFG}/clash.yaml" 1 "two outputs are written to same.md")

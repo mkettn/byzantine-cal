@@ -1,0 +1,4 @@
+#!/bin/sh
+%% for f in files
+pandoc {{ escape_sh(f.path) }} -o {{ escape_sh(f.stem + ".html") }}
+%% endfor

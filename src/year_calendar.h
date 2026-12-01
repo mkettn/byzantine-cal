@@ -48,6 +48,9 @@ class YearCalendar {
   // The calendar keeps the entry and puts it on its days: with the offset, Pascha-relative, over New Year.
   const Entry& add_entry(Entry entry);
 
+  // All entries that were added, also those that are on no day of the year.
+  const std::deque<Entry>& entries() const { return entries_; }
+
   const CalendarDay& at(std::chrono::year_month_day date) const;
   const CalendarDay& at(unsigned month, unsigned day) const;
 

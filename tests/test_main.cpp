@@ -130,6 +130,29 @@ int main() {
     for (int ok : {1, 2012, 2100, 9999}) CHECK(!throws<std::invalid_argument>([&] { bcal::YearCalendar{ok}; }));
   }
 
+  // --- the files backend: the files of the entries of the calendar, once each
+  {
+    auto in_file = [](const char* file, const char* name, const char* type) {
+      auto entry = make_entry(name, type, {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), {}}});
+      entry.file = file;
+      return entry;
+    };
+    bcal::YearCalendar c(2026);
+    c.add_entry(in_file("/x/a.md", "A", "saint"));
+    c.add_entry(in_file("/x/b.yaml", "B", "event"));
+    c.add_entry(in_file("/x/../x/b.yaml", "C", ""));    // the second entry of a file
+    c.add_entry(in_file("rel/it's here.md", "D", "saint"));
+    const auto j = bcal::find_backend("files").model(c, lang());
+    CHECK(j["year"] == 2026 && j["ui"]["fasting"] == "Fasting" && j["files"].size() == 3);
+    CHECK(j["files"][0]["path"] == "/x/a.md" && j["files"][0]["directory"] == "/x" && j["files"][0]["name"] == "a.md");
+    CHECK(j["files"][0]["stem"] == "a" && j["files"][0]["extension"] == ".md" && j["files"][0]["entries"].size() == 1);
+    CHECK(j["files"][1]["path"] == "/x/b.yaml" && j["files"][1]["entries"].size() == 2 && j["files"][1]["entries"][1]["name"] == "C");
+    CHECK(j["files"][1]["entries"][0]["type"] == "event" && j["files"][1]["entries"][0]["fields"].is_object());
+    const std::string relative = j["files"][2]["path"];
+    CHECK(relative.front() == '/' && relative.size() > 17 && relative.compare(relative.size() - 17, 17, "/rel/it's here.md") == 0 && j["files"][2]["stem"] == "it's here");
+    CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';");
+  }
+
   // --- templates
   {
     auto render = [](const char* t, const nlohmann::json& model = {{"year", 2026}}) { return bcal::render_template(model, t); };
@@ -151,6 +174,8 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ 1 / 0 }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown() }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
+    CHECK(bcal::escape_sh("a b") == "'a b'" && bcal::escape_sh("it's") == "'it'\\''s'" && bcal::escape_sh("") == "''");
+    CHECK(render("{{ escape_sh(\"a b\") }}") == "'a b'");
     // fold(text, octets) in a template
     CHECK(render("{{ fold(\"abcdefgh\", 5) }}") == "abcde\n fgh" && render("{{ fold(\"SUMMARY:\" + escape_ics(x), 8) }}", {{"x", "a,b"}}) == "SUMMARY:\n a\\,b");
     CHECK(throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\", 1) }}"); }) && throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\") }}"); }));

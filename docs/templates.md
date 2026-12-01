@@ -15,6 +15,7 @@ makes the text of any format of it. Without a `file` the output is written to th
 |---|---|---|
 | `calendar` | A calendar of the year: every day, in month grids, with its entries. | The fasting calendar as an example: `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
+| `files` | The files that the entries come from. | None: a template makes a script or a list of them, see [The files backend](#the-files-backend). |
 
 The descriptions of the entries are Markdown, and only the events templates show them.
 `events.md.inja` writes them as they are, `events.html.inja` escapes them and does not render the
@@ -88,6 +89,34 @@ and use the title of that item, or the name of its entry without a title, as the
 days without a rule and the months that have none, so a `filter` that leaves no entry with a rule gives
 an empty fasting calendar.
 
+## The files backend
+
+The files backend lists the files that the entries come from, to generate something from the files:
+a shell script that converts the Markdown files to HTML, a list of pages for a website, an index.
+The entries are the ones of the output, so its `filter` selects the files (see
+[Configuration](configuration.md#the-project-file)): a file is in the list if one of its entries
+passes. It does not depend on the days of the entries.
+
+The data are `year`, `offset_days`, `pascha`, `ui` and `files`, the files in the order of the
+entries, each one once. A file has:
+
+| Name | Content |
+|---|---|
+| `path` | The absolute path of the file. |
+| `directory`, `name` | The directory of the file, and its name: `a.md`. |
+| `stem`, `extension` | The name without the extension, `a`, and the extension with its dot, `.md`. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
+
+A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
+for any name:
+
+```
+#!/bin/sh
+%% for f in files
+pandoc {{ escape_sh(f.path) }} -o {{ escape_sh(f.stem + ".html") }}
+%% endfor
+```
+
 ## Days
 
 Every day has:
@@ -114,6 +143,8 @@ program adds the following:
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
 - **`escape_ics(text)`** escapes `\`, `;`, `,` and newlines for an iCalendar text value.
+- **`escape_sh(text)`** makes the text one word of a shell script: it is put in single quotes, and a
+  quote in it is written as `'\''`.
 - **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
