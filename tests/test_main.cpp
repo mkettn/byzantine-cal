@@ -83,6 +83,9 @@ int main() {
                  "1.2.3", "a.b", "p+", "p+3x", "p-7w<xyz", "p-7w<", " 1.1", "p+99999", "e+39"})
     CHECK(!day_ok(s));
 
+  for (auto s : {"03.10!", "3.10!", "29.02!"}) CHECK(day_ok(s) && D(s).no_offset);
+  CHECK(!D("03.10").no_offset);
+  for (auto s : {"p!", "p+3!", "03.10!x", "03.10!!", "!03.10", "!"}) CHECK(!day_ok(s));
   auto d = bcal::parse_day("p-7w<wed");
   CHECK(d.day && d.day->offset_days == -49 && d.day->prev_weekday == 2);
 
@@ -107,6 +110,22 @@ int main() {
     for (const auto& b : bad) CHECK(throws<std::out_of_range>([&] { c.at(b[0], b[1]); }));
     CHECK(throws<std::out_of_range>([&] { c.at(year{2029} / January / 1); }));
     CHECK(throws<std::out_of_range>([] { bcal::YearCalendar(2027).at(2, 29); }));
+    // '!': the date is not shifted by the offset (each end of a range for itself)
+    bcal::YearCalendar o(2026, 13);
+    o.add_entry(make_entry("Fixed", "", {{D("03.10!"), "", std::nullopt, bcal::all_weekdays(), {}},
+                                         {D("03.10"), "", std::nullopt, bcal::all_weekdays(), {}},
+                                         {D("01.02!"), "", D("03.02"), bcal::all_weekdays(), {}},
+                                         {D("31.12!"), "", D("02.01!"), bcal::all_weekdays(), {}}}));
+    CHECK(o.at(10, 3).entries.size() == 1 && o.at(10, 16).entries.size() == 1);                       // 03.10! and 03.10
+    CHECK(o.at(2, 1).entries.size() == 1 && o.at(2, 16).entries.size() == 1 && o.at(2, 17).entries.empty());   // 01.02! .. 03.02 + 13
+    CHECK(o.at(12, 30).entries.empty() && o.at(12, 31).entries.size() == 1 && o.at(1, 1).entries.size() == 1 && o.at(1, 2).entries.size() == 1 && o.at(1, 3).entries.empty());   // across New Year
+    bcal::YearCalendar w(2026, 13);                                    // with apply_to, with Pascha, and 29.02!
+    w.add_entry(make_entry("Mon", "", {{D("01.10!"), "", D("14.10!"), {0}, {}}, {D("01.01!"), "", D("p"), {6}, {}}}));
+    CHECK(w.at(10, 5).entries.size() == 1 && w.at(10, 12).entries.size() == 1 && w.at(10, 6).entries.empty() && w.at(10, 19).entries.empty());
+    CHECK(w.at(1, 4).entries.size() == 1 && w.at(1, 1).entries.empty() && w.at(4, 12).entries.size() == 1);   // Sundays from 1 January to Pascha
+    bcal::YearCalendar leap(2028, 13);
+    leap.add_entry(make_entry("Leap", "", {{D("29.02!"), "", std::nullopt, bcal::all_weekdays(), {}}}));
+    CHECK(leap.at(2, 29).entries.size() == 1 && leap.at(3, 13).entries.empty());
     for (int bad_year : {0, 10000}) CHECK(throws<std::invalid_argument>([&] { bcal::YearCalendar{bad_year}; }));
     for (int ok : {1, 2012, 2100, 9999}) CHECK(!throws<std::invalid_argument>([&] { bcal::YearCalendar{ok}; }));
   }
@@ -598,6 +617,8 @@ int main() {
     }
     CHECK(load_one(sb.write("n.md", "---\nname: A\ndays:\n  - \"01.01\": {n: 1, b: yes, l: [x, ~], m: {k: 2.50}}\n---\n")).days[0].data ==
           nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
+    const auto ne = load_one(sb.write("ne.md", "---\nname: N\ndays: [\"03.10!\", {\"05.10!..07.10\": T}]\n---\n"));
+    CHECK(ne.days[0].day.no_offset && ne.days[1].day.no_offset && ne.days[1].end && !ne.days[1].end->no_offset);   // in an entry
     CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
     CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [sat, sun]}\n---\n", "a10.md:4: apply_to must be text"));
     CHECK(bad("a12.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: \"\"}\n---\n", "a12.md:4: apply_to:"));
