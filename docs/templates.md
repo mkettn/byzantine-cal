@@ -72,8 +72,8 @@ Any annotation is available this way: the backend does not know what they mean.
 
 The fasting calendar is an application of this backend, with templates of its own. The shipped
 `fasting.*.inja` templates read the `fasting` annotation (the rule of the last item on the day that
-has one) and use the title of that item, or the name of its
-entry without a title, as the reason. They skip the days without a rule and the months that have none.
+has one, through `dump`) and use the title of that item, or the name of its entry without a title, as
+the reason. They skip the days without a rule and the months that have none.
 A `filter` that leaves no entry with a rule gives an empty fasting calendar.
 
 Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
@@ -98,8 +98,7 @@ Every day has:
 ## Syntax
 
 The inja built-ins are available (`for`, `if`, `length`, `upper`, ...), see its documentation. The
-program adds the following. The `escape_*` functions take any value: one that is not text, such as a
-list or a number, is used as its JSON text.
+program adds the following:
 
 - **`escape_markdown(text)`** puts a backslash before every character that has a meaning in
   Markdown, and turns newlines into `<br>`. Use it for anything that is not controlled by the
@@ -108,6 +107,8 @@ list or a number, is used as its JSON text.
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
 - **`escape_ics(text)`** escapes `\`, `;`, `,` and newlines for an iCalendar text value.
+- **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
+  functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
   not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}`.

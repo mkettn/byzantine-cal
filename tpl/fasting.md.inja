@@ -26,7 +26,7 @@
 %% endif
 %% endif
 %% endfor
-| {{ day.date }} | {{ escape_markdown(day.weekday_name) }} | {{ escape_markdown(day.data.fasting) }} | {{ escape_markdown(label) }} |
+| {{ day.date }} | {{ escape_markdown(day.weekday_name) }} | {{ escape_markdown(dump(day.data.fasting)) }} | {{ escape_markdown(label) }} |
 %% endif
 %% endfor
 %% endif

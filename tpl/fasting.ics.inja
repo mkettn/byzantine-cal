@@ -18,7 +18,7 @@ BEGIN:VEVENT
 UID:{{ day.date_basic }}-fasting@byzantine-cal
 DTSTAMP:{{ day.date_basic }}T000000Z
 DTSTART;VALUE=DATE:{{ day.date_basic }}
-{{ fold("SUMMARY:" + escape_ics(day.data.fasting), 75) }}
+{{ fold("SUMMARY:" + escape_ics(dump(day.data.fasting)), 75) }}
 {{ fold("DESCRIPTION:" + escape_ics(label), 75) }}
 END:VEVENT
 %% endif

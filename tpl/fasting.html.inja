@@ -33,7 +33,7 @@
 %% endif
 %% endif
 %% endfor
-<tr><td>{{ day.date }}</td><td>{{ escape_html(day.weekday_name) }}</td><td>{{ escape_html(day.data.fasting) }}</td><td>{{ escape_html(label) }}</td></tr>
+<tr><td>{{ day.date }}</td><td>{{ escape_html(day.weekday_name) }}</td><td>{{ escape_html(dump(day.data.fasting)) }}</td><td>{{ escape_html(label) }}</td></tr>
 %% endif
 %% endfor
 </tbody>

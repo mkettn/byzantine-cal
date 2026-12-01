@@ -123,7 +123,8 @@ int main() {
     CHECK(bcal::escape_markdown("plain text 123") == "plain text 123");
     CHECK(bcal::escape_markdown("a\nb\r\nc") == "a<br>b<br>c" && bcal::escape_markdown("") == "");
     CHECK(render("{{ escape_markdown(\"a|b_c\") }}") == "a\\|b\\_c");
-    CHECK(render("{{ escape_markdown([\"a\", 1]) }}") == "\\[\"a\",1\\]");   // not text: as JSON
+    CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown(1) }}"); }));   // the escape functions need text
+    CHECK(render("{{ dump(\"a|b\") }}|{{ dump([\"a\", 1]) }}|{{ dump({\"k\": 2}) }}|{{ dump(1.5) }}") == "a|b|[\"a\",1]|{\"k\":2}|1.5");
     CHECK(throws<bcal::TemplateError>([&] { render("{% if %}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ no_such_value }}"); }));
     // any failure caused by a template, e.g. a list that cannot be allocated
