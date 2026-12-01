@@ -31,7 +31,7 @@ A range is written `start..end`. Both ends are included.
 | `01.02..14.02` | A range of fixed dates. |
 | `15.12..05.01` | An end before the start means the range crosses New Year. |
 | `p-49d..p` | A range between Pascha-relative dates. The end must not be before the start (checked unless an end has a `<` or `>` shift). |
-| `01.10!..07.10` | Each end has its own offset: this range starts on 1 October and, with `--old`, ends on 20 October. Whether a range crosses New Year is decided from the dates as written, so with only one `!` an end can land before the start, and the range is empty. |
+| `01.10!..07.10` | Each end has its own offset: this range starts on 1 October and, with `--old`, ends on 20 October. Whether a range crosses New Year is decided from the dates as written, so with only one `!` an end can land before the start (`01.10..07.10!` with `--old` is 14 to 7 October), and the range is empty. |
 | `01.01..p` | A mix of both. It is resolved within the year, and a range that ends before it starts is empty. |
 
 ## Generating a year

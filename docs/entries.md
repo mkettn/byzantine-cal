@@ -55,7 +55,7 @@ days: ["09.07"]
   entry with overlapping items is on that day more than once.
 - **Dates** have the syntax of [dates](dates.md): `DD.MM` and Pascha-relative dates such
   as `p+7`. Put them in quotes. They are in the calendar that is chosen on the command line, so
-  `--old` shifts them like the dates of the fasting rules.
+  `--old` shifts them like the dates of the fasting rules, except dates with `!` (`03.10!`).
 - **Ranges** such as `"20.05..25.05"` or `"p..p+7"` put the entry on every day from the first to the
   last, ends included, with the rules of the ranges in [dates](dates.md): they may
   cross New Year, a range with a date that does not exist in the year (`29.02`) has no days, and
@@ -76,7 +76,7 @@ days:
 
 - **`title`** is the title of the day, like the plain string.
 - **`apply_to`** limits the days of a range (or of a single date) to some weekdays, the weekdays of
-  the dates in the chosen calendar, so after the shift of `--old`. It is one text: a range of
+  the dates as resolved in the chosen calendar, so after the shift of `--old`, or without it for a `!` date. It is one text: a range of
   weekdays such as `mon..fri` (it may wrap: `sat..mon`) or a list such as `wed,fri`, lowercase and
   not mixed. Without it a range applies to every day. In a one-line map (`{...}`) a comma ends a
   value, so a list needs quotes: `{apply_to: "sat,sun"}`. Without them `sun` would be an annotation
