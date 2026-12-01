@@ -1,4 +1,5 @@
 #!/bin/sh
 %% for f in files
-pandoc {{ escape_sh(f.path) }} -o {{ escape_sh(f.stem + ".html") }}
+mkdir -p -- {{ escape_sh("site/" + f.relative_directory) }}
+pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/" + f.relative_directory + "/" + f.stem + ".html") }}
 %% endfor

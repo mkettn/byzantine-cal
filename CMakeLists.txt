@@ -59,6 +59,7 @@ if(BUILD_TESTING)
   # The project files of tests/config, with the entries of tests/project. 7 January is a Wednesday
   # and 19 January a Monday in 2026, and with --old the entries on 25.12. and 06.01. are on them.
   set(CFG ${CMAKE_CURRENT_SOURCE_DIR}/tests/config)
+  set(PRJ ${CMAKE_CURRENT_SOURCE_DIR}/tests/project)
   set(OUT ${CMAKE_CURRENT_BINARY_DIR}/out)
   # Generates into ${OUT}/<name>. The exit code and a regex on the log are checked, and the regex
   # on a file that was written, when there is one.
@@ -130,8 +131,9 @@ if(BUILD_TESTING)
   bcal_generate(translated_en "${CFG}/translated.yaml|--year=2026" 0 "" events.md "#### Nicholas of Myra: Feast day" "Nikolaus")
   bcal_generate(translated_de "${CFG}/translated.yaml|--year=2026|--lang=de_DE" 0 "" events.md "#### Nikolaus von Myra: Gedenktag" "Nicholas")
   # The files of the entries, for a script: the filter selects them.
-  bcal_generate(files_script "${CFG}/files.yaml|--year=2026" 0 "" files.sh "#!/bin/sh.+pandoc '/[^']*/nicholas.md' -o 'nicholas.html'")
-  bcal_generate(files_filtered "${CFG}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
+  bcal_generate(files_script "${PRJ}/files.yaml|--year=2026" 0 "" files.sh
+                "#!/bin/sh.+mkdir -p -- 'site/translated'.+pandoc '/[^']*/nicholas.md' -o 'site/translated/nicholas.html'")
+  bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   bcal_expect_args(lang_without_year "--lang=de_DE|${CFG}/bcal.yaml" 3 "need --year")
   bcal_expect_args(lang_unknown "${OLD}|--lang=fr_FR|${CFG}/bcal.yaml" 2 "cannot find the language file fr_FR.yaml in the lang_dir of ")
   bcal_expect_args(lang_not_set "${OLD}|${CFG}/no-language.yaml" 1 "no language: set language: in the project file or use --lang")

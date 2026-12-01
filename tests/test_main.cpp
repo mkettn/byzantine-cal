@@ -153,6 +153,13 @@ int main() {
     CHECK(j["files"][1]["entries"][0]["type"] == "event" && j["files"][1]["entries"][0]["fields"].is_object());
     const std::string relative = j["files"][2]["path"];
     CHECK(relative.front() == '/' && relative.size() > 17 && relative.compare(relative.size() - 17, 17, "/rel/it's here.md") == 0 && j["files"][2]["stem"] == "it's here");
+    CHECK(j["files"][0]["relative"] == std::filesystem::path("/x/a.md").lexically_relative(std::filesystem::current_path()).string());   // no project directory: the current one
+    const auto in_x = bcal::find_backend("files").model(c, lang(), "/x/");   // the files are in /x, the project too
+    CHECK(in_x["files"][0]["relative"] == "a.md" && in_x["files"][0]["relative_directory"] == "." && in_x["files"][1]["relative"] == "b.yaml");
+    const auto in_y = bcal::find_backend("files").model(c, lang(), "/y");    // the project is elsewhere
+    CHECK(in_y["files"][0]["relative"] == "../x/a.md" && in_y["files"][0]["relative_directory"] == "../x");
+    const auto in_sub = bcal::find_backend("files").model(c, lang(), "/");
+    CHECK(in_sub["files"][1]["relative"] == "x/b.yaml" && in_sub["files"][1]["relative_directory"] == "x");
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
   }
 

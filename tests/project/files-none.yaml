@@ -1,5 +1,5 @@
-template_dir: [../project/tpl]
+template_dir: [tpl]
 lang_dir: [../../lang]
 language: en_US
-entries: [../project/translated]
+entries: [translated]
 outputs: [{backend: files, template: files.sh.inja, filter: {type: event}}]

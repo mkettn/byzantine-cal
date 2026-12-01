@@ -67,7 +67,7 @@ class EventsBackend : public Backend {
  public:
   std::string name() const override { return "events"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+  nlohmann::json model(const YearCalendar& calendar, const Language& language, const std::filesystem::path&) const override {
     return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
       json["entries"] = entries_json(day);
       return !json["entries"].empty();
@@ -81,7 +81,7 @@ class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+  nlohmann::json model(const YearCalendar& calendar, const Language& language, const std::filesystem::path&) const override {
     nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array(), week = nlohmann::json::array();
     auto end_week = [&] {
       while (week.size() < 7) week.push_back(nullptr);
@@ -120,8 +120,10 @@ class FilesBackend : public Backend {
  public:
   std::string name() const override { return "files"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+  nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                       const std::filesystem::path& project_dir) const override {
     auto model = base_model(calendar, language);
+    const auto base = (project_dir.empty() ? std::filesystem::current_path() : std::filesystem::absolute(project_dir)).lexically_normal();
     nlohmann::json files = nlohmann::json::array();
     std::vector<std::filesystem::path> seen;
     for (const auto& entry : calendar.entries()) {
@@ -130,7 +132,10 @@ class FilesBackend : public Backend {
       if (at == seen.end()) {
         seen.push_back(path);
         at = seen.end() - 1;
+        const auto relative = path.lexically_relative(base);
+        const auto relative_directory = relative.parent_path().empty() ? std::filesystem::path(".") : relative.parent_path();
         files.push_back({{"path", path.string()}, {"directory", path.parent_path().string()}, {"name", path.filename().string()},
+                         {"relative", relative.string()}, {"relative_directory", relative_directory.string()},
                          {"stem", path.stem().string()}, {"extension", path.extension().string()},
                          {"entries", nlohmann::json::array()}});
       }
@@ -155,8 +160,8 @@ const Backend& find_backend(const std::string& name) {
 }
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
-                     const Language& language) {
-  return render_template(backend.model(calendar, language), template_text);
+                     const Language& language, const std::filesystem::path& project_dir) {
+  return render_template(backend.model(calendar, language, project_dir), template_text);
 }
 
 std::string expand_name(const std::string& pattern, int year, const std::string& language) {

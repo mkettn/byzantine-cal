@@ -107,16 +107,19 @@ entries, each one once. A file has:
 |---|---|
 | `path` | The absolute path of the file. |
 | `directory`, `name` | The directory of the file, and its name: `a.md`. |
+| `relative`, `relative_directory` | The path of the file relative to the directory of the project file, `entries/saints/a.md`, and the directory of it, `entries/saints` (`.` if the file is in the project directory). A file outside of it starts with `../`. |
 | `stem`, `extension` | The name without the extension, `a`, and the extension with its dot, `.md`. |
 | `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
-for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it:
+for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This
+script mirrors the folders of the project in `site/`, which can be browsed as a website:
 
 ```
 #!/bin/sh
 %% for f in files
-pandoc {{ escape_sh(f.path) }} -o {{ escape_sh(f.stem + ".html") }}
+mkdir -p -- {{ escape_sh("site/" + f.relative_directory) }}
+pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/" + f.relative_directory + "/" + f.stem + ".html") }}
 %% endfor
 ```
 
