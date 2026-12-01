@@ -107,7 +107,7 @@ entries, each one once. A file has:
 |---|---|
 | `path` | The absolute path of the file. |
 | `directory`, `name` | The directory of the file, and its name: `a.md`. |
-| `relative`, `relative_directory` | The path of the file relative to the directory of the project file, `entries/saints/a.md`, and the directory of it, `entries/saints` (`.` if the file is in the project directory). A file outside of it starts with `../`. |
+| `relative`, `relative_directory` | The path of the file relative to the directory of the project file, `entries/saints/a.md`, and the directory of it, `entries/saints` (`.` if the file is in the project directory). A file outside of it starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
 | `stem`, `extension` | The name without the extension, `a`, and the extension with its dot, `.md`. |
 | `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
@@ -122,6 +122,9 @@ mkdir -p -- {{ escape_sh("site/" + f.relative_directory) }}
 pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/" + f.relative_directory + "/" + f.stem + ".html") }}
 %% endfor
 ```
+
+The name of the converted file is the stem of the file, so `a.md` and `a.yaml` in one directory give
+the same `a.html`: select the files with the `filter`, or test `f.extension == ".md"`.
 
 ## Days
 

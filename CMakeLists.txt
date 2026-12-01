@@ -133,6 +133,8 @@ if(BUILD_TESTING)
   # The files of the entries, for a script: the filter selects them.
   bcal_generate(files_script "${PRJ}/files.yaml|--year=2026" 0 "" files.sh
                 "#!/bin/sh.+mkdir -p -- 'site/translated'.+pandoc '/[^']*/nicholas.md' -o 'site/translated/nicholas.html'")
+  bcal_generate(files_dotdot "${PRJ}/../project/files.yaml|--year=2026" 0 "" files.sh   # a project path that is not normalized
+                "#!/bin/sh.+mkdir -p -- 'site/translated'.+pandoc '/[^']*/nicholas.md' -o 'site/translated/nicholas.html'")
   bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   bcal_expect_args(lang_without_year "--lang=de_DE|${CFG}/bcal.yaml" 3 "need --year")
   bcal_expect_args(lang_unknown "${OLD}|--lang=fr_FR|${CFG}/bcal.yaml" 2 "cannot find the language file fr_FR.yaml in the lang_dir of ")
