@@ -95,7 +95,10 @@ The files backend lists the files that the entries come from, to generate someth
 a shell script that converts the Markdown files to HTML, a list of pages for a website, an index.
 The entries are the ones of the output, so its `filter` selects the files (see
 [Configuration](configuration.md#the-project-file)): a file is in the list if one of its entries
-passes. It does not depend on the days of the entries.
+passes. It does not depend on the days of the entries, but the entries are the ones of the language
+of the run (see [Entries](entries.md#the-fields): `lang`). Entry files of every kind are listed,
+also `.yaml` ones: a template that converts Markdown tests `f.extension == ".md"`. Paths are not
+resolved, so a directory that is listed twice through a symlink gives its files twice.
 
 The data are `year`, `offset_days`, `pascha`, `ui` and `files`, the files in the order of the
 entries, each one once. A file has:
@@ -108,7 +111,7 @@ entries, each one once. A file has:
 | `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
-for any name:
+for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it:
 
 ```
 #!/bin/sh
