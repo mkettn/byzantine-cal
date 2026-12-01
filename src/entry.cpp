@@ -33,13 +33,6 @@ std::string trim_lines(const std::string& text) {
 // YAML document of a .yaml file on line 1.
 int line_of(const YAML::Node& n, int base) { return n.Mark().is_null() ? base : n.Mark().line + base; }
 
-// The line of a key: the position of an empty value is the next token.
-int key_line(const YAML::Node& map, const char* key, int base) {
-  for (const auto& kv : map)
-    if (kv.first.IsScalar() && kv.first.Scalar() == key) return line_of(kv.first, base);
-  return line_of(map, base);
-}
-
 nlohmann::json to_json(const YAML::Node& n) {
   if (n.IsSequence()) {
     auto array = nlohmann::json::array();
@@ -54,39 +47,80 @@ nlohmann::json to_json(const YAML::Node& n) {
   return n.IsNull() ? nlohmann::json(nullptr) : nlohmann::json(n.Scalar());
 }
 
-Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
+// The fields of a map for the language: a key `<field>.<language>` replaces `<field>`, or adds it. Any
+// other key, with a dot or not, is a field as it is. A key that is not text has an empty name.
+struct Field {
+  std::string name;
+  YAML::Node key, value;
+};
+std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std::string>& language) {
+  // The field of a key for the language, empty for any other key. The same in every language: days, lang, apply_to.
+  auto field_of = [&](const YAML::Node& key) -> std::string {
+    if (!language || !key.IsScalar()) return "";
+    const auto& text = key.Scalar();
+    const auto dot = text.rfind('.');
+    if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
+    const auto field = text.substr(0, dot);
+    return field == "days" || field == "lang" || field == "apply_to" ? "" : field;
+  };
+  std::vector<Field> fields;
+  for (const auto& kv : map)
+    if (field_of(kv.first).empty()) fields.push_back({kv.first.IsScalar() ? kv.first.Scalar() : "", kv.first, kv.second});
+  for (const auto& kv : map) {
+    const auto name = field_of(kv.first);
+    if (name.empty()) continue;
+    const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == name; });
+    if (same != fields.end()) same->key = kv.first, same->value = kv.second;
+    else fields.push_back({name, kv.first, kv.second});
+  }
+  return fields;
+}
+
+Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const std::optional<std::string>& language) {
   if (!root.IsMap()) fail(file, line_of(root, base), "an entry must be a map with name and days");
 
   Entry entry;
   entry.file = file;
 
-  const auto name = root["name"];
+  const auto fields = resolve_fields(root, language);
+  auto get = [&](const std::string& key) {
+    for (const auto& f : fields)
+      if (f.name == key) return f.value;
+    return YAML::Node(YAML::NodeType::Undefined);
+  };
+  auto key_line = [&](const std::string& key) {
+    for (const auto& f : fields)
+      if (f.name == key) return line_of(f.key, base);
+    return line_of(root, base);
+  };
+
+  const auto name = get("name");
   if (!name || !name.IsScalar() || name.Scalar().empty())
-    fail(file, key_line(root, "name", base), "name must be non-empty text");
+    fail(file, key_line("name"), "name must be non-empty text");
   entry.name = name.Scalar();
 
   for (const auto& [key, target] : {std::pair<const char*, std::string*>{"type", &entry.type},
                                     std::pair<const char*, std::string*>{"lang", &entry.lang}}) {
-    const auto value = root[key];
+    const auto value = get(key);
     if (!value) continue;
     if (!value.IsScalar() || value.Scalar().empty())
-      fail(file, key_line(root, key, base), std::string(key) + " must be non-empty text");
+      fail(file, key_line(key), std::string(key) + " must be non-empty text");
     *target = value.Scalar();
   }
 
-  for (const auto& kv : root) {
-    if (!kv.first.IsScalar() || kv.first.Scalar() == "days") continue;
+  for (const auto& f : fields) {
+    if (!f.key.IsScalar() || f.name == "days") continue;
     try {
-      entry.fields[kv.first.Scalar()] = to_json(kv.second);
+      entry.fields[f.name] = to_json(f.value);
     } catch (const YAML::Exception&) {  // a key that is not text, inside the value
-      fail(file, line_of(kv.second, base), "the field \"" + kv.first.Scalar() + "\" has a name that is not text");
+      fail(file, line_of(f.value, base), "the field \"" + f.name + "\" has a name that is not text");
     }
   }
 
-  const auto days = root["days"];
+  const auto days = get("days");
   if (!days) fail(file, line_of(root, base), "days is missing");
   if (!days.IsSequence() || days.size() == 0)
-    fail(file, key_line(root, "days", base), "days must be a list with at least one date");
+    fail(file, key_line("days"), "days must be a list with at least one date");
 
   // The annotations of a day item: a title, apply_to, and anything else as data.
   auto annotate = [&](EntryDay& entry_day, const YAML::Node& at, const YAML::Node& value) {
@@ -100,24 +134,23 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
       entry_day.title = title(value);
       return;
     }
-    for (const auto& kv : value) {
-      if (!kv.first.IsScalar()) fail(file, line_of(kv.first, base), "annotation names must be text");
-      const std::string key = kv.first.Scalar();
+    for (const auto& [key, at_key, item] : resolve_fields(value, language)) {
+      if (!at_key.IsScalar()) fail(file, line_of(at_key, base), "annotation names must be text");
       if (key == "title") {
-        entry_day.title = title(kv.second);
+        entry_day.title = title(item);
       } else if (key == "apply_to") {
-        if (!kv.second.IsScalar()) fail(file, line_of(kv.second, base), "apply_to must be text, for example mon..fri or \"sat,sun\"");
+        if (!item.IsScalar()) fail(file, line_of(item, base), "apply_to must be text, for example mon..fri or \"sat,sun\"");
         std::string err;
-        entry_day.apply_to = parse_weekday_key(kv.second.Scalar(), err);
-        if (!err.empty()) fail(file, line_of(kv.second, base), "apply_to: " + err);
-      } else if (kv.second.IsNull()) {
-        fail(file, line_of(kv.first, base), "the annotation \"" + key + "\" has no value" +
+        entry_day.apply_to = parse_weekday_key(item.Scalar(), err);
+        if (!err.empty()) fail(file, line_of(item, base), "apply_to: " + err);
+      } else if (item.IsNull()) {
+        fail(file, line_of(at_key, base), "the annotation \"" + key + "\" has no value" +
                  (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
       } else {
         try {
-          entry_day.data[key] = to_json(kv.second);
+          entry_day.data[key] = to_json(item);
         } catch (const YAML::Exception&) {  // a key that is not text, inside the value
-          fail(file, line_of(kv.second, base), "the annotation \"" + key + "\" has a name that is not text");
+          fail(file, line_of(item, base), "the annotation \"" + key + "\" has a name that is not text");
         }
       }
     }
@@ -158,7 +191,7 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base) {
   return entry;
 }
 
-std::vector<Entry> load_markdown(const fs::path& file) {
+std::vector<Entry> load_markdown(const fs::path& file, const std::optional<std::string>& language) {
   std::ifstream in;
   std::error_code ec;
   if (fs::is_regular_file(file, ec)) in.open(file);
@@ -187,12 +220,12 @@ std::vector<Entry> load_markdown(const fs::path& file) {
   } catch (const YAML::Exception& e) {
     fail(file, e.mark.is_null() ? 1 : e.mark.line + 2, "YAML syntax error: " + e.msg);
   }
-  Entry entry = parse_entry(file, root, 2);
+  Entry entry = parse_entry(file, root, 2, language);
   entry.description = trim_lines(body.str());
   return {entry};
 }
 
-std::vector<Entry> load_yaml(const fs::path& file) {
+std::vector<Entry> load_yaml(const fs::path& file, const std::optional<std::string>& language) {
   std::vector<YAML::Node> documents;
   std::error_code ec;
   try {
@@ -205,17 +238,17 @@ std::vector<Entry> load_yaml(const fs::path& file) {
   }
   std::vector<Entry> entries;
   for (const auto& document : documents)
-    if (!document.IsNull()) entries.push_back(parse_entry(file, document, 1));  // empty: a trailing ---
+    if (!document.IsNull()) entries.push_back(parse_entry(file, document, 1, language));  // empty: a trailing ---
   return entries;
 }
 
 }  // namespace
 
-std::vector<Entry> load_entry_file(const fs::path& file) {
-  if (file.extension() == ".yaml") return load_yaml(file);
+std::vector<Entry> load_entry_file(const fs::path& file, const std::optional<std::string>& language) {
+  if (file.extension() == ".yaml") return load_yaml(file, language);
   std::error_code ec;
   if (file.extension() != ".md" && fs::is_regular_file(file, ec)) fail(file, 1, "an entry file must be a .md or a .yaml file");
-  return load_markdown(file);
+  return load_markdown(file, language);
 }
 
 bool matches(const Entry& entry, const EntryFilter& filter) {
@@ -252,7 +285,7 @@ std::vector<Entry> load_entry_paths(const std::vector<fs::path>& paths, const st
       for (auto& entry : load_entries(path, language)) entries.push_back(std::move(entry));
       continue;
     }
-    for (auto& entry : load_entry_file(path))  // also an entry of another language has to be valid
+    for (auto& entry : load_entry_file(path, language))  // also an entry of another language has to be valid
       if (!language || entry.lang.empty() || entry.lang == *language) entries.push_back(std::move(entry));
   }
   return entries;

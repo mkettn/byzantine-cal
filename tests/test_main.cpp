@@ -619,6 +619,33 @@ int main() {
           nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
     const auto ne = load_one(sb.write("ne.md", "---\nname: N\ndays: [\"03.10!\", {\"05.10!..07.10\": T}]\n---\n"));
     CHECK(ne.days[0].day.no_offset && ne.days[1].day.no_offset && ne.days[1].end && !ne.days[1].end->no_offset);   // in an entry
+    {   // <field>.<language> in the header and in the annotations of a day
+      const auto file = sb.write("tr.md",
+          "---\nname: Nicholas\nname.de_DE: Nikolaus\nname.en_US: Nicholas (en)\ntype: saint\nrank: great\nrank.de_DE: hoch\nonly.de_DE: nur\nv.bar: 1\n"
+          "days:\n  - \"06.12\": {title: Feast day, title.de_DE: Gedenktag, fasting: no_oil, fasting.de_DE: no_wine, note.en_US: x, rule.de_DE: y}\n"
+          "  - \"07.12\": Plain\n---\n");
+      const auto de = bcal::load_entry_file(file, "de_DE").at(0);
+      CHECK(de.name == "Nikolaus" && de.fields["name"] == "Nikolaus" && de.fields["rank"] == "hoch" && de.fields["only"] == "nur" && de.type == "saint");
+      CHECK(de.fields.size() == 6 && !de.fields.contains("name.de_DE") && de.fields["name.en_US"] == "Nicholas (en)" && de.fields["v.bar"] == "1");   // other keys stay
+      CHECK(de.days[0].title == "Gedenktag" && de.days[0].data == nlohmann::json({{"fasting", "no_wine"}, {"note.en_US", "x"}, {"rule", "y"}}) && de.days[1].title == "Plain");
+      CHECK(bcal::matches(de, {{"rank", {"hoch"}}}) && !bcal::matches(de, {{"rank", {"great"}}}));   // the filter compares the resolved value
+      const auto en = bcal::load_entry_file(file, "en_US").at(0);
+      CHECK(en.name == "Nicholas (en)" && en.fields["rank"] == "great" && en.fields["rank.de_DE"] == "hoch" && !en.fields.contains("only") && en.days[0].title == "Feast day");
+      CHECK(en.days[0].data == nlohmann::json({{"fasting", "no_oil"}, {"fasting.de_DE", "no_wine"}, {"note", "x"}, {"rule.de_DE", "y"}, {"title.de_DE", "Gedenktag"}}));
+      const auto none = bcal::load_entry_file(file).at(0);   // no language: nothing is replaced
+      CHECK(none.name == "Nicholas" && none.fields["rank"] == "great" && none.fields["name.de_DE"] == "Nikolaus" && none.days[0].title == "Feast day");
+      CHECK(bcal::load_entry_file(file, "fr_FR").at(0).name == "Nicholas");
+      CHECK(bcal::load_entry_file(sb.write("tr2.yaml", "name: A\nname.de: B\ndays: [\"01.01\"]\n"), "de").at(0).name == "B");   // any language name
+      // only the exact key is a translation: the last dot, the whole language
+      const auto keys = bcal::load_entry_file(sb.write("tr4.yaml", "name: A\nx: 1\nx.de_DE: 2\nx.DE_DE: 3\nx.de_DEX: 4\nx.de_D: 5\na.b.de_DE: 6\n.de_DE: 7\nlang.de_DE: fr_FR\ndays.de_DE: [\"02.02\"]\ndays: [\"01.01\"]\n"), "de_DE").at(0);
+      CHECK(keys.fields["x"] == "2" && keys.fields["x.DE_DE"] == "3" && keys.fields["x.de_DEX"] == "4" && keys.fields["x.de_D"] == "5" && keys.fields["a.b"] == "6" && keys.fields[".de_DE"] == "7");
+      CHECK(keys.lang.empty() && keys.days.size() == 1 && keys.days[0].day.day == 1);   // days, lang and apply_to are the same in every language
+      const auto ap = bcal::load_entry_file(sb.write("tr5.yaml", "name: A\ndays:\n  - \"01.01\": {apply_to: mon, apply_to.de_DE: sat}\n"), "de_DE").at(0);
+      CHECK(ap.days[0].apply_to == bcal::Weekdays({0}) && ap.days[0].data["apply_to.de_DE"] == "sat");   // no translation of apply_to
+      const auto empty = sb.write("tr3.md", "---\nname: A\nname.de_DE: \"\"\ndays: [\"01.01\"]\n---\n");   // checked when it is the one used
+      CHECK(throws<std::invalid_argument>([&] { bcal::load_entry_file(empty, "de_DE"); }) && bcal::load_entry_file(empty, "en_US").at(0).name == "A");
+      try { bcal::load_entry_file(empty, "de_DE"); } catch (const std::invalid_argument& e) { CHECK(std::string(e.what()).find("tr3.md:3: name must be non-empty text") != std::string::npos); }   // the line of the translation
+    }
     CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
     CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [sat, sun]}\n---\n", "a10.md:4: apply_to must be text"));
     CHECK(bad("a12.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: \"\"}\n---\n", "a12.md:4: apply_to:"));
