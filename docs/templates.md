@@ -13,7 +13,7 @@ makes the text of any format of it. Without a `file` the output is written to th
 
 | Backend | Data | Shipped templates |
 |---|---|---|
-| `calendar` | The days with entries, and every day of the year in month grids. | `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
+| `calendar` | A calendar of the year: every day, in month grids, with its entries. | The fasting calendar as an example: `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 
 The descriptions of the entries are Markdown, and only the events templates show them.
@@ -54,11 +54,16 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 
 ## The calendar backend
 
-The data are those of the [events backend](#the-events-backend), but `months` has all 12 months, each
-with `number`, `name`, `days` (its days with entries, empty without any) and `weeks`. Every entry of the
-calendar counts: use the `filter` of the output to select entries (see
-[Configuration](configuration.md#the-project-file)). It matches the fields of the header of an entry,
-not the annotations of its days.
+The calendar backend generates a calendar of the year: calendar pages, or a calendar file. It gives a
+template every day of the year, with the entries that are on it. The data are `year`, `offset_days`,
+`pascha`, `ui`, `days` and `months`.
+
+`months` has all 12 months, each with `number`, `name`, `days` and `weeks`. `weeks` is the month as a
+grid: a list of weeks, Monday first, each a list of 7 cells. A cell is a day, with or without entries,
+or `null` before the 1st and after the last day. A calendar page is a loop over the weeks and one over
+their cells, where `%% if cell` tells the days from the padding. `days` (in `months` and at the top)
+lists the days that have entries, as in the [events backend](#the-events-backend). A cell with
+entries is the same day as in `days`.
 
 A day has:
 
@@ -67,19 +72,21 @@ A day has:
 | `entries` | The list of the events backend, empty if nothing is on the day. |
 | `data` | The annotations of all items on the day in one map. A later item replaces the value of a key as a whole. Values keep their type: a list stays a list. |
 
-`day.data.fasting` is an error on a day without that annotation: test with `existsIn(day.data, "fasting")`.
-Any annotation is available this way: the backend does not know what they mean.
+Every entry of the calendar counts: use the `filter` of the output to select entries (see
+[Configuration](configuration.md#the-project-file)). It matches the fields of the header of an entry,
+not the annotations of its days.
 
-The fasting calendar is an application of this backend, with templates of its own. The shipped
-`fasting.*.inja` templates read the `fasting` annotation (the rule of the last item on the day that
-has one, through `dump`) and use the title of that item, or the name of its entry without a title, as
-the reason. They skip the days without a rule and the months that have none.
-A `filter` that leaves no entry with a rule gives an empty fasting calendar.
+The backend does not know what an annotation means, so any annotation is available as `day.data.<name>`
+for the template to use. It is an error on a day without it: test with `existsIn(day.data, "name")`.
 
-Every month also has `weeks`, the month as a grid: a list of weeks, Monday first, each a list of 7
-cells. A cell is a day, with or without entries, or `null` before the 1st and after the last day. A
-calendar page is a loop over the weeks and one over their cells, where `%% if cell` tells the days from
-the padding. A cell with entries is the same day as in `days`.
+### Example: the fasting calendar
+
+The fasting calendar is made with this backend and the `fasting.*.inja` templates. The `fasting`
+annotation of an item (see [Entries](entries.md#annotations)) is the fasting rule of its days. The
+templates take the rule of the last item on the day that has one (`day.data.fasting`, through `dump`),
+and use the title of that item, or the name of its entry without a title, as the reason. They skip the
+days without a rule and the months that have none, so a `filter` that leaves no entry with a rule gives
+an empty fasting calendar.
 
 ## Days
 
