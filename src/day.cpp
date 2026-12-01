@@ -35,7 +35,12 @@ int days_in_month(int month) {
   return d[static_cast<size_t>(month - 1)];  // Feb: 29 (valid in leap years)
 }
 
-DayResult parse_solar(const std::string& t) {
+DayResult parse_solar(const std::string& text) {
+  // "DD.MM!": the '!' marks a date that is not shifted by the offset.
+  const auto bang = text.find('!');
+  const std::string t = text.substr(0, bang);
+  if (bang != std::string::npos && bang + 1 < text.size())
+    return fail("unexpected \"" + text.substr(bang + 1) + "\" after '!' in \"" + text + "\"");
   auto dot = t.find('.');
   if (dot == std::string::npos || t.find('.', dot + 1) != std::string::npos)
     return fail("expected DD.MM (e.g. \"25.12\"), got \"" + t + "\"");
@@ -52,6 +57,7 @@ DayResult parse_solar(const std::string& t) {
   r.kind = Day::Kind::Solar;
   r.day = *d;
   r.month = *m;
+  r.no_offset = bang != std::string::npos;
   return {r, {}};
 }
 
@@ -80,7 +86,7 @@ DayResult parse_pascha(const std::string& t) {
     char c = t[i];
     if (c != '<' && c != '>')
       return fail("unexpected '" + std::string(1, c) + "' in \"" + t +
-                  "\" (expected d, w, < or >)");
+                  (c == '!' ? "\" (! is for fixed dates, Pascha is not shifted)" : "\" (expected d, w, < or >)"));
     auto wd = parse_weekday(t.substr(i + 1));
     if (!wd)
       return fail("unknown weekday \"" + t.substr(i + 1) + "\" in \"" + t +

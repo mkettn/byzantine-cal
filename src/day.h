@@ -10,6 +10,7 @@ struct Day {
   Kind kind = Kind::Solar;
   int day = 0;                      // Solar only
   int month = 0;                    // Solar only
+  bool no_offset = false;           // Solar only: '!', the offset of the calendar is not added
   int offset_days = 0;              // Pascha only
   std::optional<int> prev_weekday;  // '<', 0 = mon .. 6 = sun
   std::optional<int> next_weekday;  // '>'

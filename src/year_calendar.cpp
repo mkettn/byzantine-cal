@@ -40,7 +40,7 @@ std::optional<sys_days> YearCalendar::resolve(const Day& d,
                        std::chrono::month(static_cast<unsigned>(d.month)),
                        std::chrono::day(static_cast<unsigned>(d.day))};
     if (!ymd.ok()) return std::nullopt;
-    return sys_days{ymd} + days{offset_days_};
+    return sys_days{ymd} + days{d.no_offset ? 0 : offset_days_};
   }
   sys_days r = sys_days{pascha_} + days{d.offset_days};
   if (d.next_weekday) {
