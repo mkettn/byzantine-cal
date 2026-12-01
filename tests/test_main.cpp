@@ -119,6 +119,13 @@ int main() {
     CHECK(o.at(10, 3).entries.size() == 1 && o.at(10, 16).entries.size() == 1);                       // 03.10! and 03.10
     CHECK(o.at(2, 1).entries.size() == 1 && o.at(2, 16).entries.size() == 1 && o.at(2, 17).entries.empty());   // 01.02! .. 03.02 + 13
     CHECK(o.at(12, 30).entries.empty() && o.at(12, 31).entries.size() == 1 && o.at(1, 1).entries.size() == 1 && o.at(1, 2).entries.size() == 1 && o.at(1, 3).entries.empty());   // across New Year
+    bcal::YearCalendar w(2026, 13);                                    // with apply_to, with Pascha, and 29.02!
+    w.add_entry(make_entry("Mon", "", {{D("01.10!"), "", D("14.10!"), {0}, {}}, {D("01.01!"), "", D("p"), {6}, {}}}));
+    CHECK(w.at(10, 5).entries.size() == 1 && w.at(10, 12).entries.size() == 1 && w.at(10, 6).entries.empty() && w.at(10, 19).entries.empty());
+    CHECK(w.at(1, 4).entries.size() == 1 && w.at(1, 1).entries.empty() && w.at(4, 12).entries.size() == 1);   // Sundays from 1 January to Pascha
+    bcal::YearCalendar leap(2028, 13);
+    leap.add_entry(make_entry("Leap", "", {{D("29.02!"), "", std::nullopt, bcal::all_weekdays(), {}}}));
+    CHECK(leap.at(2, 29).entries.size() == 1 && leap.at(3, 13).entries.empty());
     for (int bad_year : {0, 10000}) CHECK(throws<std::invalid_argument>([&] { bcal::YearCalendar{bad_year}; }));
     for (int ok : {1, 2012, 2100, 9999}) CHECK(!throws<std::invalid_argument>([&] { bcal::YearCalendar{ok}; }));
   }

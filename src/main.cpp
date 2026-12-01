@@ -40,8 +40,8 @@ Options:
                 Generate the outputs of this year. Without it the project file
                 and its entries are only checked.
   --old         Old (Julian) calendar: shift all fixed (DD.MM) dates by
-                13 days, e.g. 25.12 becomes 7 January. Pascha dates are
-                not shifted. Needs --year.
+                13 days, e.g. 25.12 becomes 7 January. Pascha dates and
+                dates with ! (03.10!) are not shifted. Needs --year.
   -o <dir>, --output-dir=<dir>
                 Directory of the generated files.
                 Default: the current directory. Needs --year.

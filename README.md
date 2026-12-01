@@ -75,7 +75,7 @@ byzantine-cal --year=2026 --lang=de_DE project.yaml          # German names and 
 | `-h`, `--help`, `--version` | Show the help, or the version. |
 | `-v`, `-q` | Show debug output, or only errors (not both). |
 | `-y`, `--year=<year>` | Generate the outputs of this year. |
-| `--old` | The dates are in the old (Julian) calendar: shift the fixed dates by 13 days. Needs `--year`. |
+| `--old` | The dates are in the old (Julian) calendar: shift the fixed dates by 13 days, except the ones with `!`. Needs `--year`. |
 | `-o`, `--output-dir=<dir>` | The directory of the generated files, by default the current one. Needs `--year`. |
 | `-l`, `--lang=<language>` | The language, overriding the project file. Needs `--year`. |
 

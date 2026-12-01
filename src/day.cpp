@@ -85,8 +85,8 @@ DayResult parse_pascha(const std::string& t) {
   if (i < t.size()) {
     char c = t[i];
     if (c != '<' && c != '>')
-      return fail("unexpected '" + std::string(1, c) + "' in \"" + t +
-                  (c == '!' ? "\" (! is for fixed dates, Pascha is not shifted)" : "\" (expected d, w, < or >)"));
+      return fail("unexpected '" + std::string(1, c) + "' in \"" + t + "\" (expected d, w, < or >)" +
+                  (c == '!' ? "; ! is for fixed dates, Pascha is not shifted" : ""));
     auto wd = parse_weekday(t.substr(i + 1));
     if (!wd)
       return fail("unknown weekday \"" + t.substr(i + 1) + "\" in \"" + t +
