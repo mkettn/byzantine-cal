@@ -105,14 +105,13 @@ days:
 
 The dates and the rules are written once, so the calendars of all languages are the same: `days`,
 `lang` and `apply_to` have no translations. The templates and the `filter` of an output see the
-value of the language of the run: the keys with a language are not fields of their own. The
-language is compared exactly (`de_AT` does not use `name.de_DE`), and there are no fallbacks.
+value of the language of the run.
 
-A key is `<field>.<language>` if its last part is the language of the run, or looks like a language:
-2 or 3 lowercase letters, `_`, and 2 or more uppercase letters or digits (`de_DE`, `es_419`).
-Any other key with a dot stays as it is, also the key of a language with another spelling, such as
-`sr_Latn_RS`, in a run for a different language. Only the keys of the header and the annotations of a
-day are looked at, not the keys inside a value. An annotation that is only a text
+The rule is simple: a key that ends with a dot and the language of the run replaces the field before
+the dot. Any other key is a field as it is, so `name.en_US` is a field of its own in a run for
+`de_DE`, and without a language (checking) nothing is replaced. The language is compared exactly
+(`de_AT` does not use `name.de_DE`), and there are no fallbacks. Only the keys of the header and the
+annotations of a day are looked at, not the keys inside a value. An annotation that is only a text
 (`"06.12": Feast day`) is the title, and has no translation: use `{title: ..., title.de_DE: ...}`.
 `name` is required and is the text for the languages without one.
 

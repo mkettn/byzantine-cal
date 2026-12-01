@@ -626,20 +626,19 @@ int main() {
           "  - \"07.12\": Plain\n---\n");
       const auto de = bcal::load_entry_file(file, "de_DE").at(0);
       CHECK(de.name == "Nikolaus" && de.fields["name"] == "Nikolaus" && de.fields["rank"] == "hoch" && de.fields["only"] == "nur" && de.type == "saint");
-      CHECK(de.fields.size() == 5 && !de.fields.contains("name.de_DE") && !de.fields.contains("name.en_US") && de.fields["v.bar"] == "1");   // "bar" is not a language
-      CHECK(de.days[0].title == "Gedenktag" && de.days[0].data == nlohmann::json({{"fasting", "no_wine"}, {"rule", "y"}}) && de.days[1].title == "Plain");
+      CHECK(de.fields.size() == 6 && !de.fields.contains("name.de_DE") && de.fields["name.en_US"] == "Nicholas (en)" && de.fields["v.bar"] == "1");   // other keys stay
+      CHECK(de.days[0].title == "Gedenktag" && de.days[0].data == nlohmann::json({{"fasting", "no_wine"}, {"note.en_US", "x"}, {"rule", "y"}}) && de.days[1].title == "Plain");
       CHECK(bcal::matches(de, {{"rank", {"hoch"}}}) && !bcal::matches(de, {{"rank", {"great"}}}));   // the filter compares the resolved value
       const auto en = bcal::load_entry_file(file, "en_US").at(0);
-      CHECK(en.name == "Nicholas (en)" && en.fields["rank"] == "great" && !en.fields.contains("only") && en.days[0].title == "Feast day");
-      CHECK(en.days[0].data == nlohmann::json({{"fasting", "no_oil"}, {"note", "x"}}));
-      const auto none = bcal::load_entry_file(file).at(0);   // no language: the plain fields
-      CHECK(none.name == "Nicholas" && none.fields["rank"] == "great" && none.fields.size() == 4 && none.days[0].title == "Feast day");
+      CHECK(en.name == "Nicholas (en)" && en.fields["rank"] == "great" && en.fields["rank.de_DE"] == "hoch" && !en.fields.contains("only") && en.days[0].title == "Feast day");
+      CHECK(en.days[0].data == nlohmann::json({{"fasting", "no_oil"}, {"fasting.de_DE", "no_wine"}, {"note", "x"}, {"rule.de_DE", "y"}, {"title.de_DE", "Gedenktag"}}));
+      const auto none = bcal::load_entry_file(file).at(0);   // no language: nothing is replaced
+      CHECK(none.name == "Nicholas" && none.fields["rank"] == "great" && none.fields["name.de_DE"] == "Nikolaus" && none.days[0].title == "Feast day");
       CHECK(bcal::load_entry_file(file, "fr_FR").at(0).name == "Nicholas");
       CHECK(bcal::load_entry_file(sb.write("tr2.yaml", "name: A\nname.de: B\ndays: [\"01.01\"]\n"), "de").at(0).name == "B");   // any language name
-      // what is a language key: 2-3 lowercase letters, _, 2 or more uppercase letters or digits
-      const auto keys = bcal::load_entry_file(sb.write("tr4.yaml", "name: A\nx.es_419: 1\nx.d_DE: 2\nx.deee_DE: 3\nx.de_D: 4\nx.fil_PH: 6\nx.DE_DE: 7\na.b.de_DE: 8\n.de_DE: 5\nlang.de_DE: fr_FR\ndays.de_DE: [\"02.02\"]\ndays: [\"01.01\"]\n"), "de_DE").at(0);
-      CHECK(!keys.fields.contains("x.es_419") && keys.fields["x.d_DE"] == "2" && keys.fields["x.deee_DE"] == "3" && keys.fields["x.de_D"] == "4" && keys.fields[".de_DE"] == "5");
-      CHECK(!keys.fields.contains("x.fil_PH") && keys.fields["x.DE_DE"] == "7" && keys.fields["a.b"] == "8");   // 3 letters, uppercase, several dots
+      // only the exact key is a translation: the last dot, the whole language
+      const auto keys = bcal::load_entry_file(sb.write("tr4.yaml", "name: A\nx: 1\nx.de_DE: 2\nx.DE_DE: 3\nx.de_DEX: 4\nx.de_D: 5\na.b.de_DE: 6\n.de_DE: 7\nlang.de_DE: fr_FR\ndays.de_DE: [\"02.02\"]\ndays: [\"01.01\"]\n"), "de_DE").at(0);
+      CHECK(keys.fields["x"] == "2" && keys.fields["x.DE_DE"] == "3" && keys.fields["x.de_DEX"] == "4" && keys.fields["x.de_D"] == "5" && keys.fields["a.b"] == "6" && keys.fields[".de_DE"] == "7");
       CHECK(keys.lang.empty() && keys.days.size() == 1 && keys.days[0].day.day == 1);   // days, lang and apply_to are the same in every language
       const auto ap = bcal::load_entry_file(sb.write("tr5.yaml", "name: A\ndays:\n  - \"01.01\": {apply_to: mon, apply_to.de_DE: sat}\n"), "de_DE").at(0);
       CHECK(ap.days[0].apply_to == bcal::Weekdays({0}) && ap.days[0].data["apply_to.de_DE"] == "sat");   // no translation of apply_to

@@ -1,7 +1,6 @@
 #include "entry.h"
 
 #include <algorithm>
-#include <cctype>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -48,39 +47,31 @@ nlohmann::json to_json(const YAML::Node& n) {
   return n.IsNull() ? nlohmann::json(nullptr) : nlohmann::json(n.Scalar());
 }
 
-// A language name as in de_DE: lowercase letters, an underscore, uppercase letters or digits.
-bool looks_like_language(const std::string& s) {
-  const auto us = s.find('_');
-  if (us == std::string::npos || us < 2 || us > 3 || s.size() < us + 3) return false;
-  return std::all_of(s.begin(), s.begin() + static_cast<long>(us), [](unsigned char c) { return std::islower(c); }) &&
-         std::all_of(s.begin() + static_cast<long>(us) + 1, s.end(), [](unsigned char c) { return std::isupper(c) || std::isdigit(c); });
-}
-
-// The fields of a map for the language: a key `<field>.<language>` replaces `<field>`, or adds it, and
-// the keys of other languages are left out. A key that is not text has an empty name.
+// The fields of a map for the language: a key `<field>.<language>` replaces `<field>`, or adds it. Any
+// other key, with a dot or not, is a field as it is. A key that is not text has an empty name.
 struct Field {
   std::string name;
   YAML::Node key, value;
 };
 std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std::string>& language) {
-  std::vector<Field> fields;
-  auto split = [&](const std::string& key) -> std::optional<std::pair<std::string, std::string>> {
-    const auto dot = key.rfind('.');
-    if (dot == std::string::npos || dot == 0) return std::nullopt;
-    const auto suffix = key.substr(dot + 1);
-    const auto base = key.substr(0, dot);
-    if (base == "days" || base == "lang" || base == "apply_to") return std::nullopt;   // the same in every language
-    if (suffix == language || looks_like_language(suffix)) return std::make_pair(base, suffix);
-    return std::nullopt;
+  // The field of a key for the language, empty for any other key. The same in every language: days, lang, apply_to.
+  auto field_of = [&](const YAML::Node& key) -> std::string {
+    if (!language || !key.IsScalar()) return "";
+    const auto& text = key.Scalar();
+    const auto dot = text.rfind('.');
+    if (dot == std::string::npos || dot == 0 || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
+    const auto field = text.substr(0, dot);
+    return field == "days" || field == "lang" || field == "apply_to" ? "" : field;
   };
+  std::vector<Field> fields;
   for (const auto& kv : map)
-    if (!kv.first.IsScalar() || !split(kv.first.Scalar())) fields.push_back({kv.first.IsScalar() ? kv.first.Scalar() : "", kv.first, kv.second});
+    if (field_of(kv.first).empty()) fields.push_back({kv.first.IsScalar() ? kv.first.Scalar() : "", kv.first, kv.second});
   for (const auto& kv : map) {
-    const auto translated = kv.first.IsScalar() ? split(kv.first.Scalar()) : std::nullopt;
-    if (!translated || translated->second != language) continue;
-    const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == translated->first; });
+    const auto name = field_of(kv.first);
+    if (name.empty()) continue;
+    const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == name; });
     if (same != fields.end()) same->key = kv.first, same->value = kv.second;
-    else fields.push_back({translated->first, kv.first, kv.second});
+    else fields.push_back({name, kv.first, kv.second});
   }
   return fields;
 }
