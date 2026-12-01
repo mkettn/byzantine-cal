@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <utility>
 
 #include "byzantine_cal_config.h"
@@ -63,11 +64,19 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
   return model;
 }
 
-nlohmann::json entries_json(const CalendarDay& day, const std::filesystem::path& project_dir) {
+// The `file` of every entry of the calendar, built once.
+using FileMap = std::map<const Entry*, nlohmann::json>;
+FileMap files_of(const YearCalendar& calendar, const std::filesystem::path& project_dir) {
+  FileMap files;
+  for (const auto& entry : calendar.entries()) files[&entry] = file_json(entry.file, project_dir);
+  return files;
+}
+
+nlohmann::json entries_json(const CalendarDay& day, const FileMap& files) {
   nlohmann::json entries = nlohmann::json::array();
   for (const auto& ref : day.entries) {
     const auto& title = ref.day->title;
-    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"file", file_json(ref.entry->file, project_dir)},
+    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"file", files.at(ref.entry)},
                        {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
                        {"description", ref.entry->description}, {"data", ref.day->data}});
   }
@@ -82,8 +91,9 @@ class EventsBackend : public Backend {
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
                        const std::filesystem::path& project_dir) const override {
+    const auto files = files_of(calendar, project_dir);
     return model_of(calendar, language, [&](const CalendarDay& day, nlohmann::json& json) {
-      json["entries"] = entries_json(day, project_dir);
+      json["entries"] = entries_json(day, files);
       return !json["entries"].empty();
     });
   }
@@ -97,6 +107,7 @@ class CalendarBackend : public Backend {
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
                        const std::filesystem::path& project_dir) const override {
+    const auto files = files_of(calendar, project_dir);
     nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array(), week = nlohmann::json::array();
     auto end_week = [&] {
       while (week.size() < 7) week.push_back(nullptr);
@@ -104,7 +115,7 @@ class CalendarBackend : public Backend {
     };
     for (const auto& day : calendar) {
       auto cell = day_json(day.date, language);
-      cell["entries"] = entries_json(day, project_dir);
+      cell["entries"] = entries_json(day, files);
       cell["data"] = nlohmann::json::object();
       for (const auto& ref : day.entries) cell["data"].update(ref.day->data);   // the later item wins per key
       const unsigned month = cell["month"];
