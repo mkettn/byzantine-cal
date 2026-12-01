@@ -68,7 +68,9 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std
     const auto dot = key.rfind('.');
     if (dot == std::string::npos || dot == 0) return std::nullopt;
     const auto suffix = key.substr(dot + 1);
-    if (suffix == language || looks_like_language(suffix)) return std::make_pair(key.substr(0, dot), suffix);
+    const auto base = key.substr(0, dot);
+    if (base == "days" || base == "lang" || base == "apply_to") return std::nullopt;   // the same in every language
+    if (suffix == language || looks_like_language(suffix)) return std::make_pair(base, suffix);
     return std::nullopt;
   };
   for (const auto& kv : map)
@@ -77,7 +79,7 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std
     const auto translated = kv.first.IsScalar() ? split(kv.first.Scalar()) : std::nullopt;
     if (!translated || translated->second != language) continue;
     const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == translated->first; });
-    if (same != fields.end()) same->value = kv.second;
+    if (same != fields.end()) same->key = kv.first, same->value = kv.second;
     else fields.push_back({translated->first, kv.first, kv.second});
   }
   return fields;

@@ -103,18 +103,25 @@ days:
   - "p-48..p-1": {fasting: no_oil, title: Great Lent, title.de_DE: Große Fastenzeit}
 ```
 
-The dates and the rules are written once, so the calendars of all languages are the same. The
-templates and the `filter` of an output see the value of the language of the run: the keys with a
-language are not fields of their own. The language is compared exactly (`de_AT` does not use
-`name.de_DE`), and there are no fallbacks. A key is `<field>.<language>` if its last part is the
-language of the run, or looks like `de_DE` (lowercase letters, `_`, uppercase letters). Any other
-key with a dot stays as it is. `name` is required and is the text for the languages without one.
+The dates and the rules are written once, so the calendars of all languages are the same: `days`,
+`lang` and `apply_to` have no translations. The templates and the `filter` of an output see the
+value of the language of the run: the keys with a language are not fields of their own. The
+language is compared exactly (`de_AT` does not use `name.de_DE`), and there are no fallbacks.
+
+A key is `<field>.<language>` if its last part is the language of the run, or looks like a language:
+2 or 3 lowercase letters, `_`, and 2 or more uppercase letters or digits (`de_DE`, `es_419`).
+Any other key with a dot stays as it is, also the key of a language with another spelling, such as
+`sr_Latn_RS`, in a run for a different language. Only the keys of the header and the annotations of a
+day are looked at, not the keys inside a value. An annotation that is only a text
+(`"06.12": Feast day`) is the title, and has no translation: use `{title: ..., title.de_DE: ...}`.
+`name` is required and is the text for the languages without one.
 
 The text after the header of a `.md` entry is the same for every language. `lang` still selects an
 entry that exists in one language only.
 
 An invalid file is an error with the file and line, like an invalid project file, also if its
-entries are ignored because of their `lang`.
+entries are ignored because of their `lang`. The text of another language is only checked when that
+language is generated.
 
 ## From C++
 

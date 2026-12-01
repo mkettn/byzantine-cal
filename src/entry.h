@@ -36,7 +36,8 @@ using EntryFilter = std::map<std::string, std::vector<std::string>>;
 // that is a list matches if one of its items does. An empty filter matches every entry.
 bool matches(const Entry& entry, const EntryFilter& filter);
 
-// The entries of a file: a .md file has one entry, a .yaml file one for each YAML document.
+// The entries of a file: a .md file has one entry, a .yaml file one for each YAML document. With a
+// language, `<field>.<language>` keys are the fields of that language (else they are left out).
 // Throws std::invalid_argument, with the line, for an invalid file and ConfigFileError if it
 // cannot be read.
 std::vector<Entry> load_entry_file(const std::filesystem::path& file,

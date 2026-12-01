@@ -636,8 +636,13 @@ int main() {
       CHECK(none.name == "Nicholas" && none.fields["rank"] == "great" && none.fields.size() == 4 && none.days[0].title == "Feast day");
       CHECK(bcal::load_entry_file(file, "fr_FR").at(0).name == "Nicholas");
       CHECK(bcal::load_entry_file(sb.write("tr2.yaml", "name: A\nname.de: B\ndays: [\"01.01\"]\n"), "de").at(0).name == "B");   // any language name
+      // what is a language key: 2-3 lowercase letters, _, 2 or more uppercase letters or digits
+      const auto keys = bcal::load_entry_file(sb.write("tr4.yaml", "name: A\nx.es_419: 1\nx.d_DE: 2\nx.deee_DE: 3\nx.de_D: 4\n.de_DE: 5\nlang.de_DE: fr_FR\ndays.de_DE: [\"02.02\"]\ndays: [\"01.01\"]\n"), "de_DE").at(0);
+      CHECK(!keys.fields.contains("x.es_419") && keys.fields["x.d_DE"] == "2" && keys.fields["x.deee_DE"] == "3" && keys.fields["x.de_D"] == "4" && keys.fields[".de_DE"] == "5");
+      CHECK(keys.lang.empty() && keys.days.size() == 1 && keys.days[0].day.day == 1);   // days, lang and apply_to are the same in every language
       const auto empty = sb.write("tr3.md", "---\nname: A\nname.de_DE: \"\"\ndays: [\"01.01\"]\n---\n");   // checked when it is the one used
       CHECK(throws<std::invalid_argument>([&] { bcal::load_entry_file(empty, "de_DE"); }) && bcal::load_entry_file(empty, "en_US").at(0).name == "A");
+      try { bcal::load_entry_file(empty, "de_DE"); } catch (const std::invalid_argument& e) { CHECK(std::string(e.what()).find("tr3.md:3: name must be non-empty text") != std::string::npos); }   // the line of the translation
     }
     CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
     CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [sat, sun]}\n---\n", "a10.md:4: apply_to must be text"));
