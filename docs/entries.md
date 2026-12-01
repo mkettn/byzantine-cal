@@ -107,9 +107,10 @@ The dates and the rules are written once, so the calendars of all languages are 
 `lang` and `apply_to` have no translations. The templates and the `filter` of an output see the
 value of the language of the run.
 
-The rule is simple: a key that ends with a dot and the language of the run replaces the field before
-the dot. Any other key is a field as it is, so `name.en_US` is a field of its own in a run for
-`de_DE`, and without a language (checking) nothing is replaced. The language is compared exactly
+The rule is simple: a key that ends with a dot and the language of the run (a name without a dot)
+replaces the field before the dot. Any other key is a field as it is, so `name.en_US` is a field of its own in a run for
+`de_DE`, and without a language (checking) nothing is replaced. A template reaches such a field with
+`e.fields["name.en_US"]`, and the shipped fasting templates do not see `fasting.de_DE` in another run. The language is compared exactly
 (`de_AT` does not use `name.de_DE`), and there are no fallbacks. Only the keys of the header and the
 annotations of a day are looked at, not the keys inside a value. An annotation that is only a text
 (`"06.12": Feast day`) is the title, and has no translation: use `{title: ..., title.de_DE: ...}`.

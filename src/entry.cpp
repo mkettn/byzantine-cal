@@ -59,7 +59,7 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std
     if (!language || !key.IsScalar()) return "";
     const auto& text = key.Scalar();
     const auto dot = text.rfind('.');
-    if (dot == std::string::npos || dot == 0 || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
+    if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
     const auto field = text.substr(0, dot);
     return field == "days" || field == "lang" || field == "apply_to" ? "" : field;
   };
