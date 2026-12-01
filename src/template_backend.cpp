@@ -115,6 +115,9 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
       if (octets < 2) throw std::invalid_argument("fold: the line length must be 2 or more");
       return fold_lines(args.at(0)->get<std::string>(), static_cast<size_t>(octets));
     });
+    env.add_callback("dump", 1, [](inja::Arguments& args) {   // text as it is, anything else as JSON text
+      return args.at(0)->is_string() ? args.at(0)->get<std::string>() : args.at(0)->dump();
+    });
     env.add_callback("escape_ics", 1, [](inja::Arguments& args) {
       return escape_ics(args.at(0)->get<std::string>());
     });

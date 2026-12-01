@@ -52,18 +52,6 @@ nlohmann::json entries_json(const CalendarDay& day) {
   return entries;
 }
 
-// Adds `fasting` and `label` to a day with a rule: the annotation of the last item on the day that has one.
-bool add_fasting(const CalendarDay& day, nlohmann::json& json) {
-  const EntryRef* winner = nullptr;
-  for (const auto& ref : day.entries)
-    if (ref.day->data.contains("fasting")) winner = &ref;
-  if (!winner) return false;
-  const auto& rule = winner->day->data["fasting"];
-  json["fasting"] = rule.is_string() ? rule.get<std::string>() : rule.dump();
-  json["label"] = winner->day->title.empty() ? winner->entry->name : winner->day->title;
-  return true;
-}
-
 // The days with entries. The summary of an entry is its name, and the title of the day after it if
 // there is one.
 class EventsBackend : public Backend {
@@ -79,7 +67,7 @@ class EventsBackend : public Backend {
 };
 
 // The days with entries, and all months as grids: weeks of 7 cells, Monday first, null before the 1st
-// and after the last day. A day has its entries, their merged data, and `fasting` and `label` if it has a rule.
+// and after the last day. A day has its entries and their merged data.
 class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
@@ -102,7 +90,6 @@ class CalendarBackend : public Backend {
                           {"weeks", nlohmann::json::array()}});
         week = nlohmann::json(cell["weekday"].get<unsigned>() - 1, nullptr);
       }
-      add_fasting(day, cell);
       if (!day.entries.empty()) {
         months.back()["days"].push_back(cell);
         days.push_back(cell);
