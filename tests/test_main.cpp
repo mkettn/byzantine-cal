@@ -133,7 +133,7 @@ int main() {
   // --- the files backend: the files of the entries of the calendar, once each
   {
     auto in_file = [](const char* file, const char* name, const char* type) {
-      auto entry = make_entry(name, type, {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), {}}});
+      auto entry = make_entry(name, type, {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}});
       entry.file = file;
       return entry;
     };
@@ -142,7 +142,7 @@ int main() {
     c.add_entry(in_file("/x/b.yaml", "B", "event"));
     c.add_entry(in_file("/x/../x/b.yaml", "C", ""));    // the second entry of a file
     c.add_entry(in_file("rel/it's here.md", "D", "saint"));
-    auto off = make_entry("E", "saint", {{D("29.02"), "", std::nullopt, bcal::all_weekdays(), {}}});   // on no day of 2026
+    auto off = make_entry("E", "saint", {{D("29.02"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}});   // on no day of 2026
     off.file = "/x/e.md";
     c.add_entry(off);
     const auto j = bcal::find_backend("files").model(c, lang());
@@ -160,6 +160,13 @@ int main() {
     CHECK(in_y["files"][0]["relative"] == "../x/a.md" && in_y["files"][0]["relative_directory"] == "../x");
     const auto in_sub = bcal::find_backend("files").model(c, lang(), "/");
     CHECK(in_sub["files"][1]["relative"] == "x/b.yaml" && in_sub["files"][1]["relative_directory"] == "x");
+    // the file of an entry is known to the templates of the other backends
+    const auto ev = bcal::find_backend("events").model(c, lang(), "/y");
+    const auto& on_new_year = ev["days"][0]["entries"];                  // A, B, C and D are on 1 January
+    CHECK(on_new_year.size() == 4 && on_new_year[0]["file"]["path"] == "/x/a.md" && on_new_year[0]["file"]["relative"] == "../x/a.md");
+    CHECK(on_new_year[1]["file"]["name"] == "b.yaml" && on_new_year[2]["file"]["path"] == "/x/b.yaml" && on_new_year[0]["file"]["stem"] == "a");
+    CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["file"]["relative_directory"] == ".");
+    CHECK(make_entry("N", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}}).file.empty());   // not from a file
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
   }
 

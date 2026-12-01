@@ -30,6 +30,19 @@ nlohmann::json base_model(const YearCalendar& calendar, const Language& language
           {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()}};
 }
 
+// A file: its absolute path, the parts of it, and the path relative to the project directory (empty: the
+// current one). An entry that was not read from a file has an empty path and empty values.
+nlohmann::json file_json(const std::filesystem::path& file, const std::filesystem::path& project_dir) {
+  if (file.empty()) return {{"path", ""}, {"directory", ""}, {"name", ""}, {"stem", ""}, {"extension", ""}, {"relative", ""}, {"relative_directory", ""}};
+  const auto base = (project_dir.empty() ? std::filesystem::current_path() : std::filesystem::absolute(project_dir)).lexically_normal();
+  const auto path = std::filesystem::absolute(file).lexically_normal();
+  const auto relative = path.lexically_relative(base);
+  const auto relative_directory = relative.parent_path().empty() ? std::filesystem::path(".") : relative.parent_path();
+  return {{"path", path.string()}, {"directory", path.parent_path().string()}, {"name", path.filename().string()},
+          {"stem", path.stem().string()}, {"extension", path.extension().string()},
+          {"relative", relative.string()}, {"relative_directory", relative_directory.string()}};
+}
+
 // The base model, and the days that have something to show: `days` is the list, `months` the months
 // that have some, each with its days.
 nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
@@ -50,11 +63,11 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
   return model;
 }
 
-nlohmann::json entries_json(const CalendarDay& day) {
+nlohmann::json entries_json(const CalendarDay& day, const std::filesystem::path& project_dir) {
   nlohmann::json entries = nlohmann::json::array();
   for (const auto& ref : day.entries) {
     const auto& title = ref.day->title;
-    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title},
+    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"file", file_json(ref.entry->file, project_dir)},
                        {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
                        {"description", ref.entry->description}, {"data", ref.day->data}});
   }
@@ -67,9 +80,10 @@ class EventsBackend : public Backend {
  public:
   std::string name() const override { return "events"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language, const std::filesystem::path&) const override {
-    return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
-      json["entries"] = entries_json(day);
+  nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                       const std::filesystem::path& project_dir) const override {
+    return model_of(calendar, language, [&](const CalendarDay& day, nlohmann::json& json) {
+      json["entries"] = entries_json(day, project_dir);
       return !json["entries"].empty();
     });
   }
@@ -81,7 +95,8 @@ class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language, const std::filesystem::path&) const override {
+  nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                       const std::filesystem::path& project_dir) const override {
     nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array(), week = nlohmann::json::array();
     auto end_week = [&] {
       while (week.size() < 7) week.push_back(nullptr);
@@ -89,7 +104,7 @@ class CalendarBackend : public Backend {
     };
     for (const auto& day : calendar) {
       auto cell = day_json(day.date, language);
-      cell["entries"] = entries_json(day);
+      cell["entries"] = entries_json(day, project_dir);
       cell["data"] = nlohmann::json::object();
       for (const auto& ref : day.entries) cell["data"].update(ref.day->data);   // the later item wins per key
       const unsigned month = cell["month"];
@@ -123,21 +138,16 @@ class FilesBackend : public Backend {
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
                        const std::filesystem::path& project_dir) const override {
     auto model = base_model(calendar, language);
-    const auto base = (project_dir.empty() ? std::filesystem::current_path() : std::filesystem::absolute(project_dir)).lexically_normal();
     nlohmann::json files = nlohmann::json::array();
-    std::vector<std::filesystem::path> seen;
+    std::vector<std::string> seen;
     for (const auto& entry : calendar.entries()) {
-      const auto path = std::filesystem::absolute(entry.file).lexically_normal();
-      auto at = std::find(seen.begin(), seen.end(), path);
+      auto file = file_json(entry.file, project_dir);
+      auto at = std::find(seen.begin(), seen.end(), file["path"].get<std::string>());
       if (at == seen.end()) {
-        seen.push_back(path);
+        seen.push_back(file["path"]);
         at = seen.end() - 1;
-        const auto relative = path.lexically_relative(base);
-        const auto relative_directory = relative.parent_path().empty() ? std::filesystem::path(".") : relative.parent_path();
-        files.push_back({{"path", path.string()}, {"directory", path.parent_path().string()}, {"name", path.filename().string()},
-                         {"relative", relative.string()}, {"relative_directory", relative_directory.string()},
-                         {"stem", path.stem().string()}, {"extension", path.extension().string()},
-                         {"entries", nlohmann::json::array()}});
+        file["entries"] = nlohmann::json::array();
+        files.push_back(std::move(file));
       }
       files[static_cast<size_t>(at - seen.begin())]["entries"].push_back(
           {{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields}});

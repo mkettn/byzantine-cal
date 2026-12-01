@@ -52,6 +52,18 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 | `description` | The text after the header of a `.md` entry, which is Markdown. |
 | `data` | The annotations of the item, as a map. |
 | `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
+| `file` | The file that the entry was read from, see below. |
+
+The `file` of an entry is known to the template, to link to other documents, for example to the page
+that is made of the file: `[{{ e.name }}]({{ e.file.relative_directory }}/{{ e.file.stem }}.html)`. It is
+the same in the calendar backend, and a file of the files backend has the same values:
+
+| Name | Content |
+|---|---|
+| `path` | The absolute path of the file. |
+| `directory`, `name` | The directory of the file, and its name: `a.md`. |
+| `stem`, `extension` | The name without the extension, `a`, and the extension with its dot, `.md`. |
+| `relative`, `relative_directory` | The path of the file relative to the directory of the project file, `entries/saints/a.md`, and the directory of it, `entries/saints` (`.` if the file is in the project directory). A file outside of it starts with `../`. |
 
 ## The calendar backend
 
@@ -105,10 +117,7 @@ entries, each one once. A file has:
 
 | Name | Content |
 |---|---|
-| `path` | The absolute path of the file. |
-| `directory`, `name` | The directory of the file, and its name: `a.md`. |
-| `relative`, `relative_directory` | The path of the file relative to the directory of the project file, `entries/saints/a.md`, and the directory of it, `entries/saints` (`.` if the file is in the project directory). A file outside of it starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
-| `stem`, `extension` | The name without the extension, `a`, and the extension with its dot, `.md`. |
+| `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-events-backend). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
 | `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
