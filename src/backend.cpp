@@ -1,6 +1,9 @@
 #include "backend.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <map>
 #include <utility>
 
 #include "byzantine_cal_config.h"
@@ -22,8 +25,27 @@ nlohmann::json day_json(const std::chrono::year_month_day& date, const Language&
           {"weekday", weekday}, {"weekday_name", language.weekday(weekday)}};
 }
 
-// year, offset_days, pascha and ui, and the days that have something to show: `days` is the
-// list, `months` the months that have some, each with its days.
+// year, offset_days, pascha and ui.
+nlohmann::json base_model(const YearCalendar& calendar, const Language& language) {
+  return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
+          {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()}};
+}
+
+// A file: its absolute path, the parts of it, and the path relative to the project directory (empty: the
+// current one). An entry that was not read from a file has an empty path and empty values.
+nlohmann::json file_json(const std::filesystem::path& file, const std::filesystem::path& project_dir) {
+  if (file.empty()) return {{"path", ""}, {"directory", ""}, {"name", ""}, {"stem", ""}, {"extension", ""}, {"relative", ""}, {"relative_directory", ""}};
+  const auto base = (project_dir.empty() ? std::filesystem::current_path() : std::filesystem::absolute(project_dir)).lexically_normal();
+  const auto path = std::filesystem::absolute(file).lexically_normal();
+  const auto relative = path.lexically_relative(base);
+  const auto relative_directory = relative.parent_path().empty() ? std::filesystem::path(".") : relative.parent_path();
+  return {{"path", path.string()}, {"directory", path.parent_path().string()}, {"name", path.filename().string()},
+          {"stem", path.stem().string()}, {"extension", path.extension().string()},
+          {"relative", relative.string()}, {"relative_directory", relative_directory.string()}};
+}
+
+// The base model, and the days that have something to show: `days` is the list, `months` the months
+// that have some, each with its days.
 nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
                         const std::function<bool(const CalendarDay&, nlohmann::json&)>& fill) {
   nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array();
@@ -36,16 +58,25 @@ nlohmann::json model_of(const YearCalendar& calendar, const Language& language,
     months.back()["days"].push_back(json);
     days.push_back(std::move(json));
   }
-  return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
-          {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()},
-          {"days", std::move(days)}, {"months", std::move(months)}};
+  auto model = base_model(calendar, language);
+  model["days"] = std::move(days);
+  model["months"] = std::move(months);
+  return model;
 }
 
-nlohmann::json entries_json(const CalendarDay& day) {
+// The `file` of every entry of the calendar, built once.
+using FileMap = std::map<const Entry*, nlohmann::json>;
+FileMap files_of(const YearCalendar& calendar, const std::filesystem::path& project_dir) {
+  FileMap files;
+  for (const auto& entry : calendar.entries()) files[&entry] = file_json(entry.file, project_dir);
+  return files;
+}
+
+nlohmann::json entries_json(const CalendarDay& day, const FileMap& files) {
   nlohmann::json entries = nlohmann::json::array();
   for (const auto& ref : day.entries) {
     const auto& title = ref.day->title;
-    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title},
+    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"file", files.at(ref.entry)},
                        {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
                        {"description", ref.entry->description}, {"data", ref.day->data}});
   }
@@ -58,9 +89,11 @@ class EventsBackend : public Backend {
  public:
   std::string name() const override { return "events"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
-    return model_of(calendar, language, [](const CalendarDay& day, nlohmann::json& json) {
-      json["entries"] = entries_json(day);
+  nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                       const std::filesystem::path& project_dir) const override {
+    const auto files = files_of(calendar, project_dir);
+    return model_of(calendar, language, [&](const CalendarDay& day, nlohmann::json& json) {
+      json["entries"] = entries_json(day, files);
       return !json["entries"].empty();
     });
   }
@@ -72,7 +105,9 @@ class CalendarBackend : public Backend {
  public:
   std::string name() const override { return "calendar"; }
 
-  nlohmann::json model(const YearCalendar& calendar, const Language& language) const override {
+  nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                       const std::filesystem::path& project_dir) const override {
+    const auto files = files_of(calendar, project_dir);
     nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array(), week = nlohmann::json::array();
     auto end_week = [&] {
       while (week.size() < 7) week.push_back(nullptr);
@@ -80,7 +115,7 @@ class CalendarBackend : public Backend {
     };
     for (const auto& day : calendar) {
       auto cell = day_json(day.date, language);
-      cell["entries"] = entries_json(day);
+      cell["entries"] = entries_json(day, files);
       cell["data"] = nlohmann::json::object();
       for (const auto& ref : day.entries) cell["data"].update(ref.day->data);   // the later item wins per key
       const unsigned month = cell["month"];
@@ -98,9 +133,38 @@ class CalendarBackend : public Backend {
       if (week.size() == 7) end_week();
     }
     if (!week.empty()) end_week();
-    return {{"year", calendar.year()}, {"offset_days", calendar.offset_days()},
-            {"pascha", day_json(calendar.pascha(), language)["date"]}, {"ui", language.ui()},
-            {"days", std::move(days)}, {"months", std::move(months)}};
+    auto model = base_model(calendar, language);
+    model["days"] = std::move(days);
+    model["months"] = std::move(months);
+    return model;
+  }
+};
+
+// The files that the entries come from: for each one its path and the entries of it. The entries are the
+// ones of the calendar, so the filter of the output selects the files.
+class FilesBackend : public Backend {
+ public:
+  std::string name() const override { return "files"; }
+
+  nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                       const std::filesystem::path& project_dir) const override {
+    auto model = base_model(calendar, language);
+    nlohmann::json files = nlohmann::json::array();
+    std::vector<std::string> seen;
+    for (const auto& entry : calendar.entries()) {
+      auto file = file_json(entry.file, project_dir);
+      auto at = std::find(seen.begin(), seen.end(), file["path"].get<std::string>());
+      if (at == seen.end()) {
+        seen.push_back(file["path"]);
+        at = seen.end() - 1;
+        file["entries"] = nlohmann::json::array();
+        files.push_back(std::move(file));
+      }
+      files[static_cast<size_t>(at - seen.begin())]["entries"].push_back(
+          {{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields}});
+    }
+    model["files"] = std::move(files);
+    return model;
   }
 };
 
@@ -109,14 +173,16 @@ class CalendarBackend : public Backend {
 const Backend& find_backend(const std::string& name) {
   static const EventsBackend events;
   static const CalendarBackend calendar;
-  for (const Backend* backend : {static_cast<const Backend*>(&events), static_cast<const Backend*>(&calendar)})
+  static const FilesBackend files;
+  for (const Backend* backend : {static_cast<const Backend*>(&events), static_cast<const Backend*>(&calendar),
+                                 static_cast<const Backend*>(&files)})
     if (backend->name() == name) return *backend;
-  throw ConfigError("unknown backend \"" + name + "\" (use events or calendar)");
+  throw ConfigError("unknown backend \"" + name + "\" (use events, calendar or files)");
 }
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
-                     const Language& language) {
-  return render_template(backend.model(calendar, language), template_text);
+                     const Language& language, const std::filesystem::path& project_dir) {
+  return render_template(backend.model(calendar, language, project_dir), template_text);
 }
 
 std::string expand_name(const std::string& pattern, int year, const std::string& language) {

@@ -144,7 +144,8 @@ int main(int argc, char** argv) {
       bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter
       for (const auto& entry : entries)
         if (bcal::matches(entry, output.spec->filter)) calendar.add_entry(entry);
-      const auto text = bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language);
+      const auto text = bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language,
+                                    project.parent_path());
       files.emplace_back(directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode));
     }
   } catch (const bcal::ConfigFileError& e) {

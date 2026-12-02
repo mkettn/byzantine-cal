@@ -23,6 +23,9 @@ std::string escape_html(const std::string& text);
 // Escapes a TEXT value of iCalendar (RFC 5545): \ ; , and newlines.
 std::string escape_ics(const std::string& text);
 
+// The text as one word of a shell script: in single quotes, a quote in it as '\''.
+std::string escape_sh(const std::string& text);
+
 // Folds the lines that are longer than `octets`: the rest goes on the next line, after a space
 // (as RFC 5545 does for iCalendar). The line ends stay as they are (LF, CRLF or CR).
 std::string fold_lines(const std::string& text, size_t octets);

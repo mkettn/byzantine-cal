@@ -15,6 +15,7 @@ makes the text of any format of it. Without a `file` the output is written to th
 |---|---|---|
 | `calendar` | A calendar of the year: every day, in month grids, with its entries. | The fasting calendar as an example: `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
 | `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
+| `files` | The files that the entries come from. | None: a template makes a script or a list of them, see [The files backend](#the-files-backend). |
 
 The descriptions of the entries are Markdown, and only the events templates show them.
 `events.md.inja` writes them as they are, `events.html.inja` escapes them and does not render the
@@ -51,6 +52,24 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 | `description` | The text after the header of a `.md` entry, which is Markdown. |
 | `data` | The annotations of the item, as a map. |
 | `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
+| `file` | The file that the entry was read from, see below. |
+
+### The file of an entry
+
+The `file` of an entry is known to the template, to link to other documents, for example to the page
+that is made of the file: `[{{ e.name }}]({{ e.file.relative_directory }}/{{ e.file.stem }}.html)`. It is
+the same in the calendar backend, and a file of the files backend has the same values:
+
+| Name | Content |
+|---|---|
+| `path` | The absolute path of the file. |
+| `directory`, `name` | The directory of the file, and its name: `a.md`. |
+| `stem`, `extension` | The name without the extension, `a`, and the extension with its dot, `.md`. |
+| `relative`, `relative_directory` | The path of the file relative to the directory of the project file, `entries/saints/a.md`, and the directory of it, `entries/saints` (`.` if the file is in the project directory). A file outside of it starts with `../`. |
+
+The relative paths are relative to the project, not to the output: a link is only right if the output
+is written at the same place, or the page is made in a folder with the same structure. Two entries of one
+`.yaml` file, or `a.md` and `a.yaml`, have the same `stem`.
 
 ## The calendar backend
 
@@ -88,6 +107,40 @@ and use the title of that item, or the name of its entry without a title, as the
 days without a rule and the months that have none, so a `filter` that leaves no entry with a rule gives
 an empty fasting calendar.
 
+## The files backend
+
+The files backend lists the files that the entries come from, to generate something from the files:
+a shell script that converts the Markdown files to HTML, a list of pages for a website, an index.
+The entries are the ones of the output, so its `filter` selects the files (see
+[Configuration](configuration.md#the-project-file)): a file is in the list if one of its entries
+passes. It does not depend on the days of the entries, but the entries are the ones of the language
+of the run (see [Entries](entries.md#the-fields): `lang`). Entry files of every kind are listed,
+also `.yaml` ones: a template that converts Markdown tests `f.extension == ".md"`. Paths are not
+resolved, so a directory that is listed twice through a symlink gives its files twice.
+
+The data are `year`, `offset_days`, `pascha`, `ui` and `files`, the files in the order of the
+entries, each one once. A file has:
+
+| Name | Content |
+|---|---|
+| `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
+
+A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
+for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This
+script mirrors the folders of the project in `site/`, which can be browsed as a website:
+
+```
+#!/bin/sh
+%% for f in files
+mkdir -p -- {{ escape_sh("site/" + f.relative_directory) }}
+pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/" + f.relative_directory + "/" + f.stem + ".html") }}
+%% endfor
+```
+
+The name of the converted file is the stem of the file, so `a.md` and `a.yaml` in one directory give
+the same `a.html`: select the files with the `filter`, or test `f.extension == ".md"`.
+
 ## Days
 
 Every day has:
@@ -114,6 +167,8 @@ program adds the following:
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
 - **`escape_ics(text)`** escapes `\`, `;`, `,` and newlines for an iCalendar text value.
+- **`escape_sh(text)`** makes the text one word of a shell script: it is put in single quotes, and a
+  quote in it is written as `'\''`.
 - **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes

@@ -17,7 +17,9 @@ class Backend {
   virtual ~Backend() = default;
 
   virtual std::string name() const = 0;
-  virtual nlohmann::json model(const YearCalendar& calendar, const Language& language) const = 0;
+  // `project_dir` is the directory of the project file (empty: the current directory), for paths.
+  virtual nlohmann::json model(const YearCalendar& calendar, const Language& language,
+                               const std::filesystem::path& project_dir = {}) const = 0;
 };
 
 // ConfigError for an unknown name.
@@ -25,7 +27,7 @@ const Backend& find_backend(const std::string& name);
 
 // Renders the text of a template with the model of the backend. TemplateError if the template fails.
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
-                     const Language& language);
+                     const Language& language, const std::filesystem::path& project_dir = {});
 
 // The name of an output file: $year and $lang are replaced, $$ is a $. ConfigError for another name.
 std::string expand_name(const std::string& pattern, int year, const std::string& language);

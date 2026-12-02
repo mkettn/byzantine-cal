@@ -42,6 +42,12 @@ std::string escape_html(const std::string& text) {
   return out;
 }
 
+std::string escape_sh(const std::string& text) {
+  std::string out = "'";
+  for (char c : text) out += c == '\'' ? std::string("'\\''") : std::string(1, c);
+  return out + "'";
+}
+
 std::string escape_ics(const std::string& text) {
   std::string out;
   for (const char c : text) {
@@ -117,6 +123,9 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     });
     env.add_callback("dump", 1, [](inja::Arguments& args) {   // text as it is, anything else as JSON text
       return args.at(0)->is_string() ? args.at(0)->get<std::string>() : args.at(0)->dump();
+    });
+    env.add_callback("escape_sh", 1, [](inja::Arguments& args) {
+      return escape_sh(args.at(0)->get<std::string>());
     });
     env.add_callback("escape_ics", 1, [](inja::Arguments& args) {
       return escape_ics(args.at(0)->get<std::string>());
