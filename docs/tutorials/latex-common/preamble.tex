@@ -26,6 +26,10 @@
 }
 \lstset{
   basicstyle=\ttfamily\small, keywordstyle=\color{blue}, keywordstyle=[2]\color{violet}, keywordstyle=[3]\color{red},
-  stringstyle=\color{teal}, commentstyle=\color{gray}, showstringspaces=false, columns=fullflexible,
+  stringstyle=\color{teal}, commentstyle=\color{gray}, showstringspaces=false, escapeinside={(*}{*)}, columns=fullflexible,
 }
 \lstdefinestyle{plain}{language={}}
+
+% A date or date range of the entries: \dt in listings (inside (* *)), \datecode in text.
+\newcommand{\dt}[1]{\textcolor{orange!80!black}{#1}}
+\newcommand{\datecode}[1]{\code{\dt{#1}}}

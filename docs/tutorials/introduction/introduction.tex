@@ -23,8 +23,8 @@
   A command line tool that generates the calendar of one year from text files.
   \begin{itemize}
     \item You describe \alert{what is celebrated or remembered, and when}: saints, events, fasting rules.
-    \item Dates are written the way the church year works: fixed dates (\code{25.12}) and dates
-          relative to Orthodox Pascha (\code{p+39}).
+    \item Dates are written the way the church year works: fixed dates (\datecode{25.12}) and dates
+          relative to Orthodox Pascha (\datecode{p+39}).
     \item The tool resolves them for a year and hands the result to \alert{templates}.
     \item The templates make any text format: HTML, Markdown, iCalendar, a shell script, \dots
   \end{itemize}
@@ -100,11 +100,11 @@ byzantine-cal project.yaml                  # check only
 byzantine-cal --year=2027 project.yaml
 byzantine-cal -y 2027 --old -o out project.yaml
 byzantine-cal -y 2027 --lang=de_DE project.yaml
-byzantine-cal -y 2027 --range=01.12..07.12 project.yaml
+byzantine-cal -y 2027 --range=(*\dt{01.12..07.12}*) project.yaml
 \end{lstlisting}
   \begin{itemize}
     \item \code{--old}: the dates are Julian, fixed dates shift by 13 days
-          (\code{03.10!} is never shifted).
+          (\datecode{03.10!} is never shifted).
     \item \code{-o}: the directory of the generated files (an output can set its \code{file}
           name, with \code{\$year} and \code{\$lang}).
     \item \code{--lang}: the language: texts of entries and language file, and entries with that \code{lang}.
@@ -123,8 +123,8 @@ byzantine-cal -y 2027 --range=01.12..07.12 project.yaml
 name: Nicholas of Myra
 type: saint
 days:
-  - "06.12": Feast day
-  - "09.05": Translation of the relics
+  - (*\dt{"06.12"}*): Feast day
+  - (*\dt{"09.05"}*): Translation of the relics
 ---
 
 Bishop of *Myra* in Lycia.
@@ -140,27 +140,27 @@ Bishop of *Myra* in Lycia.
 \begin{lstlisting}
 name: Council of Nicaea
 type: event
-days: ["20.05"]
+days: [(*\dt{"20.05"}*)]
 ---
 name: Fasting rules
 type: fasting
 days:
-  - "p-48..p-1": {apply_to: mon..fri, fasting: no_meat}
-  - "p-48..p-1": {apply_to: "sat,sun", fasting: no_dairy}
-  - "25.12": {title: Nativity, fasting: no_fish}
+  - (*\dt{"p-48..p-1"}*): {apply_to: mon..fri, fasting: no_meat}
+  - (*\dt{"p-48..p-1"}*): {apply_to: "sat,sun", fasting: no_dairy}
+  - (*\dt{"25.12"}*): {title: Nativity, fasting: no_fish}
 \end{lstlisting}
   A directory of entries is read in file name order.
 \end{frame}
 
 \begin{frame}[fragile]{Dates}
   \begin{tabular}{@{}ll@{}}
-    \code{25.12}           & a fixed date \\
-    \code{03.10!}          & fixed, never shifted by \code{--old} \\
-    \code{p}, \code{p+39}  & Pascha, 39 days after \\
-    \code{p-7w}            & seven weeks before Pascha \\
-    \code{p+1w>sun}        & the following Sunday \\
-    \code{01.02..14.02}    & a range, both ends included \\
-    \code{15.12..05.01}    & a range over New Year \\
+    \datecode{25.12}           & a fixed date \\
+    \datecode{03.10!}          & fixed, never shifted by \code{--old} \\
+    \datecode{p}, \datecode{p+39}  & Pascha, 39 days after \\
+    \datecode{p-7w}            & seven weeks before Pascha \\
+    \datecode{p+1w>sun}        & the following Sunday \\
+    \datecode{01.02..14.02}    & a range, both ends included \\
+    \datecode{15.12..05.01}    & a range over New Year \\
   \end{tabular}
   \bigskip
 
@@ -184,7 +184,7 @@ days:
 name: Nicholas of Myra
 name.de_DE: Nikolaus von Myra
 days:
-  - "06.12": {title: Feast day, title.de_DE: Gedenktag}
+  - (*\dt{"06.12"}*): {title: Feast day, title.de_DE: Gedenktag}
 \end{lstlisting}
   \code{--lang=de\_DE} replaces \code{name} with \code{name.de\_DE}.
   Dates are written once: all languages share the same calendar. The match is exact
@@ -316,7 +316,7 @@ pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/"
 \begin{lstlisting}[language=bash]
 # from 1 January up to today (GNU date)
 byzantine-cal -y "$(date +%Y)" \
-  --range="01.01..$(date +%d.%m)" -o so-far project.yaml
+  --range="(*\dt{01.01..}*)$(date +%d.%m)" -o so-far project.yaml
 \end{lstlisting}
   \begin{itemize}
     \item Keep the project in git: the generated files are reproducible.
