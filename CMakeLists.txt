@@ -137,6 +137,10 @@ if(BUILD_TESTING)
                 "#!/bin/sh.+mkdir -p -- 'site/translated'.+pandoc '/[^']*/nicholas.md' -o 'site/translated/nicholas.html'")
   # The file of an entry is known to the template: a link to the page of the entry.
   bcal_generate(entry_file_link "${PRJ}/links.yaml|--year=2026" 0 "" links.md "\\[Nicholas of Myra\\]\\(translated/nicholas.html\\)")
+  # {% include %} is found through template_dir, from any working directory, and can be overridden.
+  bcal_generate(include_found "${PRJ}/include.yaml|--year=2026" 0 "" include.md "2026: \\[partial of the project\\]")
+  bcal_generate(include_override "${PRJ}/include-override.yaml|--year=2026" 0 "" include.md "2026: \\[partial of the override\\]")
+  bcal_expect_args(include_missing "${PRJ}/include-missing.yaml|--year=2026|-o|${OUT}/include_missing" 1 "template error: cannot find the template nope.inc.inja in the template_dir")
   bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   # --range: the days of a range (Gregorian dates), and no entry that is on none of them.
   bcal_generate(range_one_day "${OLD}|--range=19.01|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-19, Monday.+Theophany" "Nicholas")

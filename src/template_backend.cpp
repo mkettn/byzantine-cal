@@ -2,7 +2,9 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <algorithm>
 #include <fstream>
+#include <set>
 #include <sstream>
 #include <string_view>
 
@@ -104,12 +106,26 @@ std::string apply_line_mode(const std::string& text, const std::string& mode) {
   return out;
 }
 
-std::string render_template(const nlohmann::json& model, const std::string& template_text) {
+std::string render_template(const nlohmann::json& model, const std::string& template_text,
+                            const TemplateFinder& find_include) {
   try {
     inja::Environment env;
     env.set_line_statement("%%");  // inja's default "##" is a Markdown heading
     env.set_trim_blocks(true);
     env.set_lstrip_blocks(true);
+    std::set<std::string> including;   // to stop an include of itself
+    if (find_include) {
+      env.set_search_included_templates_in_files(false);
+      env.set_include_callback([&](const std::string&, const std::string& name) {
+        const std::filesystem::path path(name);
+        if (path.is_absolute() || std::any_of(path.begin(), path.end(), [](const auto& part) { return part == ".."; }))
+          throw TemplateError("include \"" + name + "\" must be a name in a template_dir: no absolute path and no ..");
+        if (!including.insert(name).second) throw TemplateError("include \"" + name + "\" includes itself");
+        auto included = env.parse(read_template(find_include(name)));
+        including.erase(name);
+        return included;
+      });
+    }
     env.add_callback("escape_markdown", 1, [](inja::Arguments& args) {
       return escape_markdown(args.at(0)->get<std::string>());
     });

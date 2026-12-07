@@ -181,8 +181,9 @@ const Backend& find_backend(const std::string& name) {
 }
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
-                     const Language& language, const std::filesystem::path& project_dir) {
-  return render_template(backend.model(calendar, language, project_dir), template_text);
+                     const Language& language, const std::filesystem::path& project_dir,
+                     const TemplateFinder& find_include) {
+  return render_template(backend.model(calendar, language, project_dir), template_text, find_include);
 }
 
 std::string expand_name(const std::string& pattern, int year, const std::string& language) {

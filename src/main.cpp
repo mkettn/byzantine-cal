@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
       for (const auto& entry : entries)
         if (bcal::matches(entry, output.spec->filter)) calendar.add_entry(entry);
       const auto text = bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language,
-                                    project.parent_path());
+                                    project.parent_path(), [&](const std::string& n) { return config.find_template(n); });
       files.emplace_back(directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode));
     }
   } catch (const bcal::ConfigFileError& e) {
