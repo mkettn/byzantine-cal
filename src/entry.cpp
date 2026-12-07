@@ -156,23 +156,11 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
     }
   };
   auto add = [&](const YAML::Node& at, const std::string& date, const YAML::Node& value) {
-    const auto pos = date.find("..");
-    auto parse = [&](const std::string& text) {
-      const auto parsed = parse_day(text);
-      if (!parsed.day) fail(file, line_of(at, base), "invalid date: " + parsed.error);
-      return *parsed.day;
-    };
+    const auto parsed = parse_day_range(date);
+    if (!parsed.range) fail(file, line_of(at, base), parsed.error);
     EntryDay entry_day;
-    if (pos == std::string::npos) {
-      entry_day.day = parse(date);
-    } else {
-      if (date.find("..", pos + 2) != std::string::npos)
-        fail(file, line_of(at, base), "range \"" + date + "\" has more than one \"..\"");
-      entry_day.day = parse(date.substr(0, pos));
-      entry_day.end = parse(date.substr(pos + 2));
-      if (ends_before_start(entry_day.day, *entry_day.end))
-        fail(file, line_of(at, base), "range \"" + date + "\" ends before it starts");
-    }
+    entry_day.day = parsed.range->start;
+    entry_day.end = parsed.range->end;
     if (value.IsDefined()) annotate(entry_day, at, value);
     entry.days.push_back(std::move(entry_day));
   };

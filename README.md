@@ -68,6 +68,7 @@ byzantine-cal --year=2026 project.yaml
 byzantine-cal --year=2026 --old project.yaml                 # old calendar: 25.12. -> 7 January
 byzantine-cal --year=2026 --output-dir=out project.yaml
 byzantine-cal --year=2026 --lang=de_DE project.yaml          # German names and entries
+byzantine-cal --year=2026 --range=01.12..07.12 project.yaml  # only the days of a range
 ```
 
 | Option | |
@@ -76,6 +77,7 @@ byzantine-cal --year=2026 --lang=de_DE project.yaml          # German names and 
 | `-v`, `-q` | Show debug output, or only errors (not both). |
 | `-y`, `--year=<year>` | Generate the outputs of this year. |
 | `--old` | The dates are in the old (Julian) calendar: shift the fixed dates by 13 days, except the ones with `!`. Needs `--year`. |
+| `-r`, `--range=<range>` | Only the days of this range get entries, see [Dates](docs/dates.md#limiting-a-run-to-a-range). Needs `--year`. |
 | `-o`, `--output-dir=<dir>` | The directory of the generated files, by default the current one. Needs `--year`. |
 | `-l`, `--lang=<language>` | The language, overriding the project file. Needs `--year`. |
 

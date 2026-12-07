@@ -138,6 +138,13 @@ if(BUILD_TESTING)
   # The file of an entry is known to the template: a link to the page of the entry.
   bcal_generate(entry_file_link "${PRJ}/links.yaml|--year=2026" 0 "" links.md "\\[Nicholas of Myra\\]\\(translated/nicholas.html\\)")
   bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
+  # --range: the days of a range (Gregorian dates), and no entry that is on none of them.
+  bcal_generate(range_one_day "${OLD}|--range=19.01|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-19, Monday.+Theophany" "Nicholas")
+  bcal_generate(range_other_days "${OLD}|--range=19.12..24.12|${CFG}/bcal.yaml" 0 "" events.md "### 2026-12-19, Saturday.+Nicholas" "Theophany")
+  bcal_generate(range_pascha "${OLD}|--range=p-7..p|${CFG}/bcal.yaml" 0 "" fasting.md "## April" "## January")
+  bcal_expect_args(range_without_year "--range=19.01|${CFG}/bcal.yaml" 3 "need --year")
+  bcal_expect_args(range_invalid "${OLD}|--range=19.13|${CFG}/bcal.yaml" 3 "--range: invalid date")
+  bcal_expect_args(range_ends_before_start "${OLD}|--range=p..p-7|${CFG}/bcal.yaml" 3 "ends before it starts")
   bcal_expect_args(lang_without_year "--lang=de_DE|${CFG}/bcal.yaml" 3 "need --year")
   bcal_expect_args(lang_unknown "${OLD}|--lang=fr_FR|${CFG}/bcal.yaml" 2 "cannot find the language file fr_FR.yaml in the lang_dir of ")
   bcal_expect_args(lang_not_set "${OLD}|${CFG}/no-language.yaml" 1 "no language: set language: in the project file or use --lang")

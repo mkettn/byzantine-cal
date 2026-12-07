@@ -42,6 +42,11 @@ Options:
   --old         Old (Julian) calendar: shift all fixed (DD.MM) dates by
                 13 days, e.g. 25.12 becomes 7 January. Pascha dates and
                 dates with ! (03.10!) are not shifted. Needs --year.
+  -r <range>, --range=<range>
+                Only the days of this range get entries: a date, or two dates
+                start..end written as in the entries, e.g. 01.12..07.12 or
+                p-7..p. The dates are Gregorian, not shifted by --old.
+                Needs --year.
   -o <dir>, --output-dir=<dir>
                 Directory of the generated files.
                 Default: the current directory. Needs --year.
@@ -89,10 +94,19 @@ int main(int argc, char** argv) {
   const bool generate = static_cast<bool>(args["--year"]);
   if (generate ? !parse_int(args["--year"].asString(), year) ||
                      year < bcal::kMinYear || year > bcal::kMaxYear
-               : args["--old"].asBool() || args["--output-dir"] || args["--lang"]) {
+               : args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"]) {
     spdlog::error(generate ? "year must be a whole number in 1..9999"
-                           : "--old, --output-dir and --lang need --year");
+                           : "--old, --range, --output-dir and --lang need --year");
     return 3;
+  }
+  std::optional<bcal::DayRange> range;
+  if (args["--range"]) {
+    auto parsed = bcal::parse_day_range(args["--range"].asString());
+    if (!parsed.range) {
+      spdlog::error("--range: {}", parsed.error);
+      return 3;
+    }
+    range = parsed.range;
   }
   const int offset_days = args["--old"].asBool() ? bcal::kJulianGregorianOffsetDays : 0;
 
@@ -141,7 +155,8 @@ int main(int argc, char** argv) {
     const bcal::Language language(find(*name), find);
     const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
     for (const auto& output : outputs) {
-      bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter
+      bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter, in the range
+      if (range) calendar.limit_to(*range);
       for (const auto& entry : entries)
         if (bcal::matches(entry, output.spec->filter)) calendar.add_entry(entry);
       const auto text = bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language,
