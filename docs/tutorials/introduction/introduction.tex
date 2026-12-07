@@ -145,8 +145,8 @@ days: [(*\dt{"20.05"}*)]
 name: Fasting rules
 type: fasting
 days:
-  - (*\dt{"p-48..p-1"}*): {apply_to: mon..fri, fasting: no_meat}
-  - (*\dt{"p-48..p-1"}*): {apply_to: "sat,sun", fasting: no_dairy}
+  - (*\dt{"p-48..p-1"}*): {apply_to: (*\dt{mon..fri}*), fasting: no_meat}
+  - (*\dt{"p-48..p-1"}*): {apply_to: "(*\dt{sat,sun}*)", fasting: no_dairy}
   - (*\dt{"25.12"}*): {title: Nativity, fasting: no_fish}
 \end{lstlisting}
   A directory of entries is read in file name order.
@@ -164,7 +164,7 @@ days:
   \end{tabular}
   \bigskip
 
-  A range can be limited to weekdays with \code{apply\_to: mon..fri}.
+  A range can be limited to weekdays with \code{apply\_to: \dt{mon..fri}}.
 \end{frame}
 
 \begin{frame}{Annotations and data}

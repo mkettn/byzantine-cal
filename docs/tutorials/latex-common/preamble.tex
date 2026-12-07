@@ -31,5 +31,21 @@
 \lstdefinestyle{plain}{language={}}
 
 % A date or date range of the entries: \dt in listings (inside (* *)), \datecode in text.
-\newcommand{\dt}[1]{\textcolor{orange!80!black}{#1}}
+% Numbers are blue, "!" red, "<" and ">" green, the weekdays gray, the rest (p, dots) black.
+\definecolor{dtgray}{gray}{0.45}
+\definecolor{dtgreen}{rgb}{0,0.5,0}
+\ExplSyntaxOn
+\tl_new:N \l__bcal_date_tl
+\NewDocumentCommand \dt { m }
+  {
+    \tl_set:Nn \l__bcal_date_tl {#1}
+    \regex_replace_all:nnN { ! } { \c{textcolor} \cB\{ red \cE\} \cB\{ ! \cE\} } \l__bcal_date_tl
+    \regex_replace_all:nnN { (mon|tue|wed|thu|fri|sat|sun) }
+      { \c{textcolor} \cB\{ dtgray \cE\} \cB\{ \1 \cE\} } \l__bcal_date_tl
+    \regex_replace_all:nnN { ([0-9]+) } { \c{textcolor} \cB\{ blue \cE\} \cB\{ \1 \cE\} } \l__bcal_date_tl
+    \regex_replace_all:nnN { ([<>]) }
+      { \c{textcolor} \cB\{ dtgreen \cE\} \cB\{ \1 \cE\} } \l__bcal_date_tl
+    \tl_use:N \l__bcal_date_tl
+  }
+\ExplSyntaxOff
 \newcommand{\datecode}[1]{\code{\dt{#1}}}
