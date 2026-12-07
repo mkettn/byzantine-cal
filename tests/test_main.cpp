@@ -141,6 +141,13 @@ int main() {
       CHECK(in_range("p-7..p", 13, {"p-3", "p", "p+1", "25.12"}) == "++--2");        // Pascha relative
       CHECK(in_range("20.12..05.01", 0, {"06.01", "19.12", "20.12", "31.12", "05.01", "01.01"}) == "--++++4");   // both parts in the year
       CHECK(in_range("p..p", 0, {"p", "p+1"}) == "+-1");
+      CHECK(in_range("05.01..10.01", 13, {"30.12", "28.12"}) == "-+1");               // the end is not shifted: 30.12 is on 12 January
+      CHECK(in_range("p..30.04", 0, {"p", "p+18", "p+19"}) == "++-2");                // Pascha start, fixed end
+      bcal::YearCalendar twice(2026);
+      twice.limit_to(*bcal::parse_day_range("01.01").range);
+      twice.limit_to(*bcal::parse_day_range("02.01").range);                         // the second range replaces the first
+      CHECK(!twice.add_entry(make_entry("a", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}})) &&
+            twice.add_entry(make_entry("b", "", {{D("02.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}})));
     }
     // '!': the date is not shifted by the offset (each end of a range for itself)
     bcal::YearCalendar o(2026, 13);
