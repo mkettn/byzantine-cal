@@ -256,8 +256,10 @@ int main() {
       auto inc = [&](const char* text) { return bcal::render_template({{"year", 2026}}, text, find); };
       CHECK(inc("{% include \"nav.inc\" %}|{{ year }}") == "[nav one]|2026");                     // the first directory wins
       CHECK(inc("{% include \"foot.inc\" %}") == "[foot [nav one]]" && inc("{% include \"sub/deep.inc\" %}") == "[deep]");
-      CHECK(throws<bcal::TemplateError>([&] { inc("{% include \"nope.inc\" %}"); }));            // not found
-      CHECK(throws<bcal::TemplateError>([&] { inc("{% include \"../loop.inc\" %}"); }));         // no ..
+      CHECK(throws<bcal::ConfigFileError>([&] { inc("{% include \"nope.inc\" %}"); }));          // not found: like a missing template
+      CHECK(throws<bcal::TemplateError>([&] { inc("{% include \"../one/nav.inc\" %}"); }));      // no ..: the file exists
+      sb.write("one/broken.inc", "line\n{% if %}");
+      try { inc("{% include \"broken.inc\" %}"); CHECK(false); } catch (const bcal::TemplateError& e) { CHECK(std::string(e.what()).rfind("in include \"broken.inc\": ", 0) == 0); }   // names the file
       CHECK(throws<bcal::TemplateError>([&] { inc(("{% include \"" + (sb.dir / "one/nav.inc").string() + "\" %}").c_str()); }));   // no absolute name
       CHECK(throws<bcal::TemplateError>([&] { sb.write("one/a.inc", "{% include \"b.inc\" %}"); sb.write("one/b.inc", "{% include \"a.inc\" %}"); inc("{% include \"a.inc\" %}"); }));   // a cycle
       std::filesystem::current_path(sb.dir / "one");                                               // without a finder: the current directory

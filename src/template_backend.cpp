@@ -1,14 +1,16 @@
 #include "template_backend.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
-#include <algorithm>
 #include <fstream>
 #include <set>
 #include <sstream>
 #include <string_view>
 
 #include <inja/inja.hpp>
+
+#include "byzantine_cal_config.h"
 
 namespace bcal {
 
@@ -121,9 +123,17 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
         if (path.is_absolute() || std::any_of(path.begin(), path.end(), [](const auto& part) { return part == ".."; }))
           throw TemplateError("include \"" + name + "\" must be a name in a template_dir: no absolute path and no ..");
         if (!including.insert(name).second) throw TemplateError("include \"" + name + "\" includes itself");
-        auto included = env.parse(read_template(find_include(name)));
-        including.erase(name);
-        return included;
+        try {
+          auto included = env.parse(read_template(find_include(name)));
+          including.erase(name);
+          return included;
+        } catch (const ConfigFileError&) {   // a file that is not found or cannot be read keeps its kind
+          throw;
+        } catch (const TemplateFileError&) {
+          throw;
+        } catch (const std::exception& e) {
+          throw TemplateError("in include \"" + name + "\": " + e.what());
+        }
       });
     }
     env.add_callback("escape_markdown", 1, [](inja::Arguments& args) {
@@ -147,6 +157,10 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
       return escape_ics(args.at(0)->get<std::string>());
     });
     return env.render(template_text, model);
+  } catch (const ConfigFileError&) {   // a missing include, like a missing template
+    throw;
+  } catch (const TemplateFileError&) {
+    throw;
   } catch (const std::exception& e) {
     // Invalid templates (inja::InjaError), JSON errors and anything a template
     // can cause, such as running out of memory with range(99999999999).

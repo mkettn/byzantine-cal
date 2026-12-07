@@ -182,7 +182,9 @@ program adds the following:
   in the directories of `template_dir`, in order, relative to the project file, so it works from any
   working directory, and a directory that is listed first can replace a file of a later one. An
   included file can include another. The name is a name inside a `template_dir`: no absolute path and
-  no `..`. The included file has the same data and the same functions.
+  no `..`. The names of nested includes are looked up the same way, from the directories of `template_dir`,
+  not relative to the including file. The included file has the same data and the same functions.
+  A file that is not found is an error like a missing template.
 - **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind, and
   one at the end of a line takes the line break with it.
 
