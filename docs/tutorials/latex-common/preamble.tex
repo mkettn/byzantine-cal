@@ -1,5 +1,4 @@
 % Shared by the tutorials: the default beamer theme, and a few helpers.
-\usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{tikz}
@@ -11,9 +10,9 @@
   flow/.style={-{Stealth}, thick}
 }
 
-% Inline code, and the frame title of a section.
+% Inline code.
 \newcommand{\code}[1]{\texttt{#1}}
 
 % Code blocks are small, so that the lines fit on a slide.
 \usepackage{etoolbox}
-\AtBeginEnvironment{verbatim}{\footnotesize}
+\AtBeginEnvironment{verbatim}{\small}

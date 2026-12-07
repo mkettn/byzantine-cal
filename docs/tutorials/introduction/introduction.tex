@@ -73,7 +73,7 @@ my-calendar/
   tpl/
     my.md.inja        a template
 \end{verbatim}
-  Everything is found relative to the project file.
+  Relative names are found relative to the project file, absolute ones as they are.
 \end{frame}
 
 \begin{frame}[fragile]{The project file}
@@ -96,7 +96,7 @@ outputs:
 
 \begin{frame}[fragile]{Running it}
 \begin{verbatim}
-byzantine-cal project.yaml                     # check only
+byzantine-cal project.yaml                  # check only
 byzantine-cal --year=2027 project.yaml
 byzantine-cal -y 2027 --old -o out project.yaml
 byzantine-cal -y 2027 --lang=de_DE project.yaml
@@ -105,8 +105,10 @@ byzantine-cal -y 2027 --range=01.12..07.12 project.yaml
   \begin{itemize}
     \item \code{--old}: the dates are Julian, fixed dates shift by 13 days
           (\code{03.10!} is never shifted).
-    \item \code{--lang}: the language of the texts, see the language files.
-    \item \code{--range}: only the days of a range get entries.
+    \item \code{-o}: the directory of the generated files (an output can set its \code{file}
+          name, with \code{\$year} and \code{\$lang}).
+    \item \code{--lang}: the language: texts of entries and language file, and entries with that \code{lang}.
+    \item \code{--range}: only the days of a range get entries (needs \code{--year}).
     \item Exit status: \code{0} ok, \code{1} invalid, \code{2} file problem, \code{3} usage.
   \end{itemize}
 \end{frame}
@@ -185,7 +187,9 @@ days:
   - "06.12": {title: Feast day, title.de_DE: Gedenktag}
 \end{verbatim}
   \code{--lang=de\_DE} replaces \code{name} with \code{name.de\_DE}.
-  Dates are written once: all languages share the same calendar.
+  Dates are written once: all languages share the same calendar. The match is exact
+  (\code{de\_AT} does not use \code{name.de\_DE}). Month and weekday names and the
+  \code{ui} texts come from the language file in \code{lang\_dir}.
 \end{frame}
 
 %---------------------------------------------------------------------------
@@ -202,8 +206,9 @@ days:
   \end{tabular}
   \bigskip
 
-  An output can have a \code{filter}, for example \code{filter: \{type: saint\}}, so that one
-  project makes several documents from the same entries.
+  An output can have a \code{filter} on the header fields of the entries, for example
+  \code{filter: \{type: [saint, event]\}}, so that one project makes several documents from the
+  same entries.
 \end{frame}
 
 %---------------------------------------------------------------------------
@@ -216,7 +221,7 @@ days:
 %% for day in days
 ## {{ day.date }}, {{ day.weekday_name }}
 %% for e in day.entries
-- **{{ e.name }}**: {{ e.title }}
+- **{{ escape_markdown(e.summary) }}**
 %% endfor
 %% endfor
 \end{verbatim}
@@ -229,16 +234,16 @@ days:
 
 \begin{frame}[fragile]{What a template can use}
 \begin{verbatim}
-year, offset_days, pascha   the run
-ui.pascha, ui.date, ...     texts of the language file
-days[]                      day.date, day.weekday_name,
-                            day.entries[], day.data
-months[]                    month.name, month.days[]
-e.name, e.title, e.summary  an entry on a day
-e.description               the Markdown of the entry
-e.data, e.fields            annotations, header fields
-cfg                         the project file, cfg.vars.*
+all:       year, offset_days, pascha, ui.*, cfg
+events:    days[], months[]: day.date, day.weekday_name,
+           day.entries[] (e.name, e.title, e.summary,
+           e.description, e.fields, e.data, e.file)
+calendar:  the same, plus all months with weeks[],
+           and day.data: the merged data of a day
+files:     files[]: f.path, f.relative, f.stem,
+           f.extension, f.entries[]
 \end{verbatim}
+  \code{cfg} is the project file; \code{vars} in it holds your own values.
   Details are in \code{docs/templates.md}.
 \end{frame}
 
@@ -247,8 +252,8 @@ cfg                         the project file, cfg.vars.*
     \item The inja built-ins: \code{length}, \code{upper}, \code{exists}, \dots
     \item \code{escape\_html(x)}, \code{escape\_markdown(x)}, \code{escape\_ics(x)},
           \code{escape\_sh(x)}: always escape what you do not control.
-    \item \code{dump(x)}: structured data as text. \code{fold(text, n)}: wrap iCalendar lines.
-    \item \code{\{\% include "footer.inc.inja" \%\}}: found through \code{template\_dir}.
+    \item \code{dump(x)}: structured data as text. \code{fold(text, n)}: fold a long line (iCalendar).
+    \item \code{\{\% include "footer.inc.inja" \%\}}: found in a \code{template\_dir}.
   \end{itemize}
 \begin{verbatim}
 vars:
@@ -260,13 +265,15 @@ vars:
 \end{frame}
 
 \begin{frame}[fragile]{Example: the fasting calendar}
-  A fasting calendar is an entry with \code{fasting} data and a template that shows it:
+  A fasting calendar is an entry with \code{fasting} data and a template that shows it
+  (\code{backend: calendar}):
 \begin{verbatim}
+%% for month in months
 %% for day in month.days
 %% if existsIn(day.data, "fasting")
-| {{ day.date }} | {{ day.weekday_name }} |
-  {{ dump(day.data.fasting) }} |
+| {{ day.date }} | {{ dump(day.data.fasting) }} |
 %% endif
+%% endfor
 %% endfor
 \end{verbatim}
   Shipped as \code{fasting.\{html,md,ics\}.inja}. Copy one, edit it, and put your
@@ -289,28 +296,27 @@ vars:
 \end{frame}
 
 \begin{frame}[fragile]{Example: a website from the entries}
-  Template \code{site.sh.inja} for the \code{files} backend:
+  An output \code{\{backend: files, template: site.sh.inja\}} and its template:
 \begin{verbatim}
 #!/bin/sh
 %% for f in files
-mkdir -p -- {{ escape_sh("site/" + f.relative_directory) }}
+%% if f.extension == ".md"
+mkdir -p -- {{ escape_sh("site/"
+  + f.relative_directory) }}
 pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/"
   + f.relative_directory + "/" + f.stem + ".html") }}
+%% endif
 %% endfor
 \end{verbatim}
-\begin{verbatim}
-byzantine-cal -y 2027 -o out project.yaml
-sh out/site.sh
-\end{verbatim}
+  Then: \code{byzantine-cal -y 2027 -o out project.yaml \&\& sh out/site.sh}
 \end{frame}
 
 \begin{frame}[fragile]{Automating it}
   \code{--range} is a command line argument, so the shell can compute it:
 \begin{verbatim}
-# this week only, e.g. from cron
+# from 1 January up to today (GNU date)
 byzantine-cal -y "$(date +%Y)" \
-  --range="$(date +%d.%m)..$(date -d '+7 days' +%d.%m)" \
-  -o week project.yaml
+  --range="01.01..$(date +%d.%m)" -o so-far project.yaml
 \end{verbatim}
   \begin{itemize}
     \item Keep the project in git: the generated files are reproducible.
