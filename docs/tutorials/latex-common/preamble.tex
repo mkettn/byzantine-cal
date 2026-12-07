@@ -1,0 +1,51 @@
+% Shared by the tutorials: the default beamer theme, and a few helpers.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% A box and an arrow for the flow charts.
+\tikzset{
+  box/.style={draw, rounded corners, minimum width=2.2cm, minimum height=0.9cm, align=center},
+  flow/.style={-{Stealth}, thick}
+}
+
+% Inline code.
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Code listings: shell comes with listings, inja is defined here.
+\usepackage{listings}
+\lstdefinelanguage{inja}{
+  morekeywords={for,in,endfor,if,else,endif,set,include,not,and,or},
+  morekeywords=[2]{existsIn,exists,length,upper,lower,escape_markdown,escape_html,escape_ics,escape_sh,dump,fold},
+  morestring=[b]",
+  alsoletter={\%},
+  morekeywords=[3]{\%\%},
+  moredelim=*[s][\color{red}]{\{\{}{\}\}},
+  moredelim=*[s][\color{red}]{\{\%}{\%\}},
+}
+\lstset{
+  basicstyle=\ttfamily\small, keywordstyle=\color{blue}, keywordstyle=[2]\color{violet}, keywordstyle=[3]\color{red},
+  stringstyle=\color{teal}, commentstyle=\color{gray}, showstringspaces=false, escapeinside={(*}{*)}, columns=fullflexible,
+}
+\lstdefinestyle{plain}{language={}}
+
+% A date or date range of the entries: \dt in listings (inside (* *)), \datecode in text.
+% Numbers are blue, "!" red, "<" and ">" green, the weekdays gray, the rest (p, dots) black.
+\definecolor{dtgray}{gray}{0.45}
+\definecolor{dtgreen}{rgb}{0,0.5,0}
+\ExplSyntaxOn
+\tl_new:N \l__bcal_date_tl
+\NewDocumentCommand \dt { m }
+  {
+    \tl_set:Nn \l__bcal_date_tl {#1}
+    \regex_replace_all:nnN { ! } { \c{textcolor} \cB\{ red \cE\} \cB\{ ! \cE\} } \l__bcal_date_tl
+    \regex_replace_all:nnN { (mon|tue|wed|thu|fri|sat|sun) }
+      { \c{textcolor} \cB\{ dtgray \cE\} \cB\{ \1 \cE\} } \l__bcal_date_tl
+    \regex_replace_all:nnN { ([0-9]+) } { \c{textcolor} \cB\{ blue \cE\} \cB\{ \1 \cE\} } \l__bcal_date_tl
+    \regex_replace_all:nnN { ([<>]) }
+      { \c{textcolor} \cB\{ dtgreen \cE\} \cB\{ \1 \cE\} } \l__bcal_date_tl
+    \tl_use:N \l__bcal_date_tl
+  }
+\ExplSyntaxOff
+\newcommand{\datecode}[1]{\code{\dt{#1}}}
