@@ -1,3 +1,4 @@
+#include <regex>
 #include "byzantine_cal_config.h"
 
 #include <yaml-cpp/yaml.h>
@@ -19,10 +20,12 @@ nlohmann::json yaml_to_json(const YAML::Node& n, bool typed) {
     return object;
   }
   if (n.IsNull()) return nullptr;
-  if (typed && n.Tag() != "!") {   // plain scalars: true/false, integers and decimals are not text
-    if (bool b; YAML::convert<bool>::decode(n, b)) return b;
-    if (long long i; YAML::convert<long long>::decode(n, i)) return i;
-    if (double d; YAML::convert<double>::decode(n, d)) return d;
+  if (typed && n.Tag() != "!") {   // a plain scalar: only true/false, decimal integers and decimals are not text
+    static const std::regex integer("-?(0|[1-9][0-9]{0,17})"), decimal("-?(0|[1-9][0-9]{0,15})\\.[0-9]{1,15}");
+    const auto& text = n.Scalar();
+    if (text == "true" || text == "false") return text == "true";
+    if (std::regex_match(text, integer)) return std::stoll(text);
+    if (std::regex_match(text, decimal)) return std::stod(text);
   }
   return n.Scalar();
 }
@@ -71,7 +74,7 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
   try {
     cfg_ = yaml_to_json(root, true);
   } catch (const YAML::Exception&) {
-    throw ConfigError(file.string() + ": the names of a map must be text");
+    throw ConfigError(file.string() + ": the names of the maps must be text");
   }
 
   std::vector<std::string> seen;

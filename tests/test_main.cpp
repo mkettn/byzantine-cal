@@ -1,3 +1,4 @@
+#include <yaml-cpp/yaml.h>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -403,6 +404,11 @@ int main() {
     CHECK(text_of("calendar", "fasting.ics.inja", longer).find("SUMMARY:" + std::string(67, 'r') + "\n " + std::string(33, 'r') + "\n") != std::string::npos);   // folded at 75
     // a backend serves any template, and the names are checked
     CHECK(throws<bcal::TemplateError>([&] { bcal::generate(bcal::find_backend("events"), "{{ months.0.weeks }}", c, lang()); }));   // data the backend does not have
+    {
+      const auto j = bcal::yaml_to_json(YAML::Load("{a: no, b: \"1\", c: 1.10, d: 7, e: true, f: ~, g: 0123}"), true);
+      CHECK(j["a"] == "no" && j["b"] == "1" && j["c"] == 1.1 && j["d"] == 7 && j["e"] == true && j["f"].is_null());
+      CHECK(j["g"] == "0123" && bcal::yaml_to_json(YAML::Load("{d: 7}"))["d"] == "7");
+    }
     CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("nope"); }));
     // output paths are inside the output directory
     const auto path_of = [](const char* file) { return bcal::output_path(std::string(file), "events.md.inja", 2026, "de_DE"); };

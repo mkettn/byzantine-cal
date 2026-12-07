@@ -19,6 +19,8 @@ language: de_DE        # the language: the file de_DE.yaml in a lang_dir
 entries:               # files and directories with entries
   - entries
   - fasting.yaml
+vars:                  # free values for the templates: cfg.vars.base_url
+  base_url: https://example.org
 outputs:               # what to generate
   - {backend: calendar, template: fasting.html.inja}
   - {backend: events, template: events.ics.inja, file: events-$year.ics, line_mode: crlf}

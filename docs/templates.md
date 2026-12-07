@@ -157,9 +157,10 @@ Every day has:
 
 ## The project file: `cfg`
 
-Every template has the variable `cfg`: the values of the project file as a map, as they are written
-and with their types, in all backends. Names like `template_dir` are not resolved, so
-`cfg.template_dir.0` is `tpl`. For your own values the project file has the map `vars`:
+Every template has the variable `cfg`: the values of the project file as a map, in all backends.
+Names like `template_dir` are not resolved, so `cfg.template_dir.0` is `tpl`. Plain `true`, `false`,
+integers and decimals (`1.10` is 1.1) are booleans and numbers, everything else is text; quote a
+value to keep it text. For your own values the project file has the map `vars`:
 
 ```yaml
 vars:
@@ -167,7 +168,7 @@ vars:
 ```
 
 ```
-<a href="{{ cfg.vars.base_url }}/{{ year }}.html">{{ cfg.language }}</a>
+<a href="{{ cfg.vars.base_url }}/{{ year }}.html">{{ year }}</a>
 {{ dump(cfg) }}
 ```
 
