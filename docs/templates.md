@@ -177,6 +177,14 @@ program adds the following:
   The line ends stay the ones of the text, and `line_mode` changes them afterwards.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
+- **`include`** puts another file in a template, for example a navigation bar that is shared by
+  several pages: `{% include "nav.html.inja" %}`. The name is looked up like the name of a template:
+  in the directories of `template_dir`, in order, relative to the project file, so it works from any
+  working directory, and a directory that is listed first can replace a file of a later one. An
+  included file can include another. The name is a name inside a `template_dir`: no absolute path and
+  no `..`. The names of nested includes are looked up the same way, from the directories of `template_dir`,
+  not relative to the including file. The included file has the same data and the same functions.
+  A file that is not found is an error like a missing template.
 - **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind, and
   one at the end of a line takes the line break with it.
 

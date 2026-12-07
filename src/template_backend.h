@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <functional>
 #include <stdexcept>
 #include <string>
 
@@ -37,7 +38,13 @@ std::string apply_line_mode(const std::string& text, const std::string& mode);
 // The text of a template file. TemplateFileError if it cannot be read.
 std::string read_template(const std::filesystem::path& file);
 
+// The file of a template by its name, for example in the template_dir of a project.
+using TemplateFinder = std::function<std::filesystem::path(const std::string& name)>;
+
 // Renders the text of a template with the model. TemplateError if the template is invalid or fails.
-std::string render_template(const nlohmann::json& model, const std::string& template_text);
+// `{% include "name" %}` reads the file that `find_include` gives for the name (no absolute name, no `..`);
+// without it inja looks relative to the current directory.
+std::string render_template(const nlohmann::json& model, const std::string& template_text,
+                            const TemplateFinder& find_include = nullptr);
 
 }  // namespace bcal

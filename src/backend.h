@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include "language.h"
+#include "template_backend.h"
 #include "year_calendar.h"
 
 namespace bcal {
@@ -26,8 +27,10 @@ class Backend {
 const Backend& find_backend(const std::string& name);
 
 // Renders the text of a template with the model of the backend. TemplateError if the template fails.
+// `find_include` finds the files of the includes of the template, see render_template().
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
-                     const Language& language, const std::filesystem::path& project_dir = {});
+                     const Language& language, const std::filesystem::path& project_dir = {},
+                     const TemplateFinder& find_include = nullptr);
 
 // The name of an output file: $year and $lang are replaced, $$ is a $. ConfigError for another name.
 std::string expand_name(const std::string& pattern, int year, const std::string& language);
