@@ -130,6 +130,27 @@ DayResult parse_day(const std::string& text) {
                                             : parse_solar(text);
 }
 
+DayRangeResult parse_day_range(const std::string& text) {
+  auto parse = [](const std::string& date) -> std::pair<std::optional<Day>, std::string> {
+    const auto parsed = parse_day(date);
+    return {parsed.day, "invalid date: " + parsed.error};
+  };
+  const auto pos = text.find("..");
+  if (pos == std::string::npos) {
+    auto [day, error] = parse(text);
+    if (!day) return {std::nullopt, error};
+    return {DayRange{*day, std::nullopt}, {}};
+  }
+  if (text.find("..", pos + 2) != std::string::npos)
+    return {std::nullopt, "range \"" + text + "\" has more than one \"..\""};
+  auto [start, start_error] = parse(text.substr(0, pos));
+  if (!start) return {std::nullopt, start_error};
+  auto [end, end_error] = parse(text.substr(pos + 2));
+  if (!end) return {std::nullopt, end_error};
+  if (ends_before_start(*start, *end)) return {std::nullopt, "range \"" + text + "\" ends before it starts"};
+  return {DayRange{*start, *end}, {}};
+}
+
 Weekdays parse_weekday_key(const std::string& key, std::string& err) {
   Weekdays days;
   auto one = [](const std::string& n) {  // lowercase names only

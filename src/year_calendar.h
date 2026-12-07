@@ -45,8 +45,14 @@ class YearCalendar {
 
   std::chrono::year_month_day pascha() const { return pascha_; }
 
-  // The calendar keeps the entry and puts it on its days: with the offset, Pascha-relative, over New Year.
-  const Entry& add_entry(Entry entry);
+  // Only the days of the range get entries from now on, and entries that are on none of them are
+  // skipped. The dates are Gregorian: not shifted by the offset. A range that ends before it starts
+  // crosses New Year, as for an entry. Set it before the entries are added.
+  void limit_to(const DayRange& range);
+
+  // The calendar keeps the entry and puts it on its days: with the offset, Pascha-relative, over New
+  // Year. Null if the calendar is limited to a range and the entry is on none of its days.
+  const Entry* add_entry(Entry entry);
 
   // All entries that were added, also those that are on no day of the year.
   const std::deque<Entry>& entries() const { return entries_; }
@@ -69,6 +75,7 @@ class YearCalendar {
   int offset_days_;
   std::chrono::year_month_day pascha_;
   std::vector<CalendarDay> days_;
+  std::optional<std::vector<bool>> in_range_;  // a day of days_ is in the range, if limited
   std::deque<Entry> entries_;  // a deque: the days point to its elements
 };
 

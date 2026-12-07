@@ -23,6 +23,17 @@ struct DayResult {
 
 DayResult parse_day(const std::string& text);
 
+// A date, or a range `start..end` of two dates (both are included).
+struct DayRange {
+  Day start;
+  std::optional<Day> end;  // empty for one date
+};
+struct DayRangeResult {
+  std::optional<DayRange> range;
+  std::string error;
+};
+DayRangeResult parse_day_range(const std::string& text);
+
 // A set of weekdays, 0 = mon .. 6 = sun.
 using Weekdays = std::set<int>;
 inline Weekdays all_weekdays() { return {0, 1, 2, 3, 4, 5, 6}; }

@@ -62,12 +62,28 @@ void YearCalendar::apply(sys_days from, sys_days to, const Weekdays& weekdays,
       set(days_[static_cast<std::size_t>((d - first).count())]);
 }
 
-const Entry& YearCalendar::add_entry(Entry entry) {
+void YearCalendar::limit_to(const DayRange& range) {
+  auto start = range.start;
+  auto end = range.end.value_or(range.start);
+  start.no_offset = end.no_offset = true;
+  in_range_ = std::vector<bool>(days_.size(), false);
+  place(start, end, all_weekdays(), [&](CalendarDay& day) { (*in_range_)[static_cast<std::size_t>(&day - days_.data())] = true; });
+}
+
+const Entry* YearCalendar::add_entry(Entry entry) {
   const Entry& kept = entries_.emplace_back(std::move(entry));
+  bool placed = false;
   for (const EntryDay& entry_day : kept.days)
-    place(entry_day.day, entry_day.end.value_or(entry_day.day), entry_day.apply_to,
-          [&](CalendarDay& day) { day.entries.push_back({&kept, &entry_day}); });
-  return kept;
+    place(entry_day.day, entry_day.end.value_or(entry_day.day), entry_day.apply_to, [&](CalendarDay& day) {
+      if (in_range_ && !(*in_range_)[static_cast<std::size_t>(&day - days_.data())]) return;
+      day.entries.push_back({&kept, &entry_day});
+      placed = true;
+    });
+  if (in_range_ && !placed) {
+    entries_.pop_back();
+    return nullptr;
+  }
+  return &kept;
 }
 
 void YearCalendar::place(const Day& start, const Day& end, const Weekdays& weekdays,

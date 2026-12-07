@@ -86,6 +86,23 @@ int main() {
   for (auto s : {"03.10!", "3.10!", "29.02!"}) CHECK(day_ok(s) && D(s).no_offset);
   CHECK(!D("03.10").no_offset);
   for (auto s : {"p!", "p+3!", "03.10!x", "03.10!!", "!03.10", "!"}) CHECK(!day_ok(s));
+  // --- a date or a range of dates
+  {
+    auto r = bcal::parse_day_range("01.12..07.12");
+    CHECK(r.range && r.range->start.month == 12 && r.range->start.day == 1 && r.range->end && r.range->end->day == 7);
+    r = bcal::parse_day_range("06.12");
+    CHECK(r.range && r.range->start.day == 6 && !r.range->end);
+    r = bcal::parse_day_range("p-7..p");
+    CHECK(r.range && r.range->start.offset_days == -7 && r.range->end && r.range->end->offset_days == 0);
+    CHECK(bcal::parse_day_range("03.10!..07.10").range->start.no_offset);
+    CHECK(bcal::parse_day_range("15.12..05.01").range);   // crosses New Year
+    auto error = [](const char* text) { return bcal::parse_day_range(text).error; };
+    CHECK(error("p..p-7") == "range \"p..p-7\" ends before it starts");
+    CHECK(error("01.12..02.12..03.12") == "range \"01.12..02.12..03.12\" has more than one \"..\"");
+    CHECK(error("x").rfind("invalid date: ", 0) == 0 && error("01.12..x").rfind("invalid date: ", 0) == 0 && error("x..01.12").rfind("invalid date: ", 0) == 0);
+    CHECK(error("").rfind("invalid date: ", 0) == 0 && !bcal::parse_day_range("06.12").range->end);
+  }
+
   auto d = bcal::parse_day("p-7w<wed");
   CHECK(d.day && d.day->offset_days == -49 && d.day->prev_weekday == 2);
 
@@ -110,6 +127,21 @@ int main() {
     for (const auto& b : bad) CHECK(throws<std::out_of_range>([&] { c.at(b[0], b[1]); }));
     CHECK(throws<std::out_of_range>([&] { c.at(year{2029} / January / 1); }));
     CHECK(throws<std::out_of_range>([] { bcal::YearCalendar(2027).at(2, 29); }));
+    // limit_to: only the days of a range, in Gregorian dates, and the entries on none of them are skipped
+    {
+      auto in_range = [](const char* range, int offset, std::initializer_list<const char*> dates) {
+        bcal::YearCalendar l(2026, offset);   // with 13: 25.12 is on 7 January, 06.12 on 19 December, "p" is 12 April
+        l.limit_to(*bcal::parse_day_range(range).range);
+        std::string out;
+        for (const char* d : dates) out += l.add_entry(make_entry(d, "", {{D(d), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}})) ? "+" : "-";
+        return out + std::to_string(l.entries().size());
+      };
+      CHECK(in_range("05.01..10.01", 13, {"25.12", "06.12", "p"}) == "+--1");        // 7 January only: the range is not shifted
+      CHECK(in_range("19.12", 13, {"25.12", "06.12"}) == "-+1");                     // one date
+      CHECK(in_range("p-7..p", 13, {"p-3", "p", "p+1", "25.12"}) == "++--2");        // Pascha relative
+      CHECK(in_range("20.12..05.01", 0, {"06.01", "19.12", "20.12", "31.12", "05.01", "01.01"}) == "--++++4");   // both parts in the year
+      CHECK(in_range("p..p", 0, {"p", "p+1"}) == "+-1");
+    }
     // '!': the date is not shifted by the offset (each end of a range for itself)
     bcal::YearCalendar o(2026, 13);
     o.add_entry(make_entry("Fixed", "", {{D("03.10!"), "", std::nullopt, bcal::all_weekdays(), {}},
@@ -775,7 +807,7 @@ int main() {
       return s;
     };
     bcal::YearCalendar c(2026, 13);
-    const bcal::Entry& n = c.add_entry(entry("Nicholas", {{D("25.12"), "feast"}, {D("p+7"), "relics"}, {D("30.02"), "never"}}));
+    const bcal::Entry& n = *c.add_entry(entry("Nicholas", {{D("25.12"), "feast"}, {D("p+7"), "relics"}, {D("30.02"), "never"}}));
     c.add_entry(entry("Ann", {{D("25.12"), ""}, {D("01.01"), ""}}));
     CHECK(n.name == "Nicholas" && n.days.size() == 3);
     CHECK(c.at(1, 7).entries.size() == 2 && c.at(1, 7).entries[0].entry == &n);      // 25.12 + 13 days, in the order added
