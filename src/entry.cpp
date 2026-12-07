@@ -33,20 +33,6 @@ std::string trim_lines(const std::string& text) {
 // YAML document of a .yaml file on line 1.
 int line_of(const YAML::Node& n, int base) { return n.Mark().is_null() ? base : n.Mark().line + base; }
 
-nlohmann::json to_json(const YAML::Node& n) {
-  if (n.IsSequence()) {
-    auto array = nlohmann::json::array();
-    for (const auto& item : n) array.push_back(to_json(item));
-    return array;
-  }
-  if (n.IsMap()) {
-    auto object = nlohmann::json::object();
-    for (const auto& kv : n) object[kv.first.as<std::string>()] = to_json(kv.second);
-    return object;
-  }
-  return n.IsNull() ? nlohmann::json(nullptr) : nlohmann::json(n.Scalar());
-}
-
 // The fields of a map for the language: a key `<field>.<language>` replaces `<field>`, or adds it. Any
 // other key, with a dot or not, is a field as it is. A key that is not text has an empty name.
 struct Field {
@@ -111,7 +97,7 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
   for (const auto& f : fields) {
     if (!f.key.IsScalar() || f.name == "days") continue;
     try {
-      entry.fields[f.name] = to_json(f.value);
+      entry.fields[f.name] = yaml_to_json(f.value);
     } catch (const YAML::Exception&) {  // a key that is not text, inside the value
       fail(file, line_of(f.value, base), "the field \"" + f.name + "\" has a name that is not text");
     }
@@ -148,7 +134,7 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
                  (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
       } else {
         try {
-          entry_day.data[key] = to_json(item);
+          entry_day.data[key] = yaml_to_json(item);
         } catch (const YAML::Exception&) {  // a key that is not text, inside the value
           fail(file, line_of(item, base), "the annotation \"" + key + "\" has a name that is not text");
         }

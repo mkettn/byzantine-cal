@@ -26,11 +26,16 @@ class Backend {
 // ConfigError for an unknown name.
 const Backend& find_backend(const std::string& name);
 
-// Renders the text of a template with the model of the backend. TemplateError if the template fails.
-// `find_include` finds the files of the includes of the template, see render_template().
+// What a template can know besides the data of the backend: the project it belongs to.
+struct GenerateContext {
+  std::filesystem::path project_dir;        // for the paths of the files, see Backend::model()
+  TemplateFinder find_include;              // finds the files of `{% include %}`, see render_template()
+  nlohmann::json cfg = nlohmann::json::object();   // the project file, the variable `cfg` of the template
+};
+
+// Renders the text of a template with the model of the backend, and `cfg`. TemplateError if the template fails.
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
-                     const Language& language, const std::filesystem::path& project_dir = {},
-                     const TemplateFinder& find_include = nullptr);
+                     const Language& language, const GenerateContext& context = {});
 
 // The name of an output file: $year and $lang are replaced, $$ is a $. ConfigError for another name.
 std::string expand_name(const std::string& pattern, int year, const std::string& language);

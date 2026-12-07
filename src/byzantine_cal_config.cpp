@@ -2,10 +2,34 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <regex>
+
 
 namespace bcal {
 
 namespace fs = std::filesystem;
+
+nlohmann::json yaml_to_json(const YAML::Node& n, bool typed) {
+  if (n.IsSequence()) {
+    auto array = nlohmann::json::array();
+    for (const auto& item : n) array.push_back(yaml_to_json(item, typed));
+    return array;
+  }
+  if (n.IsMap()) {
+    auto object = nlohmann::json::object();
+    for (const auto& kv : n) object[kv.first.as<std::string>()] = yaml_to_json(kv.second, typed);
+    return object;
+  }
+  if (n.IsNull()) return nullptr;
+  if (typed && n.Tag() == "?") {   // a plain scalar: only true/false, decimal integers and decimals are not text
+    static const std::regex integer("0|-?[1-9][0-9]{0,17}"), decimal("-?(0|[1-9][0-9]{0,15})\\.[0-9]{1,15}");
+    const auto& text = n.Scalar();
+    if (text == "true" || text == "false") return text == "true";
+    if (std::regex_match(text, integer)) return std::stoll(text);
+    if (std::regex_match(text, decimal)) return std::stod(text);
+  }
+  return n.Scalar();
+}
 
 YAML::Node load_yaml_file(const fs::path& file, const char* kind) {
   std::vector<YAML::Node> documents;
@@ -48,18 +72,27 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
     return dirs;
   };
 
+  try {
+    cfg_ = yaml_to_json(root, true);
+  } catch (const YAML::Exception&) {
+    throw ConfigError(file.string() + ": the names of the maps must be text");
+  }
+
   std::vector<std::string> seen;
   for (const auto& option : root) {
     const std::string name = option.first.IsScalar() ? option.first.Scalar() : "";
     if (name != "template_dir" && name != "lang_dir" && name != "language" && name != "entries" &&
-        name != "outputs")
+        name != "outputs" && name != "vars")
       throw ConfigError(location(file, option.first) + "unknown option" +
                         (option.first.IsScalar() ? " \"" + name + "\"" : ""));
     for (const auto& earlier : seen)
       if (earlier == name) throw ConfigError(location(file, option.first) + name + " is set twice");
     seen.push_back(name);
 
-    if (name == "template_dir") {
+    if (name == "vars") {
+      if (!option.second.IsMap())
+        throw ConfigError(location(file, option.second) + "vars must be a map of values for the templates");
+    } else if (name == "template_dir") {
       template_dirs_ = dirs_of(option.second, "template_dir");
     } else if (name == "lang_dir") {
       lang_dirs_ = dirs_of(option.second, "lang_dir");

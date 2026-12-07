@@ -141,6 +141,8 @@ if(BUILD_TESTING)
   bcal_generate(include_found "${PRJ}/include.yaml|--year=2026" 0 "" include.md "2026: \\[partial of the project\\]")
   bcal_generate(include_override "${PRJ}/include-override.yaml|--year=2026" 0 "" include.md "2026: \\[partial of the override\\]")
   bcal_expect_args(include_missing "${PRJ}/include-missing.yaml|--year=2026|-o|${OUT}/include_missing" 2 "cannot find the template nope.inc.inja in the template_dir")
+  bcal_generate(cfg_variable "${PRJ}/cfg.yaml|--year=2026" 0 "" cfg.md "https://example.org/cal 4 en_US tpl events")
+  bcal_expect_args(vars_not_a_map "${PRJ}/bad/vars.yaml|--year=2026|-o|${OUT}/vars_bad" 1 "vars must be a map")
   bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   # --range: the days of a range (Gregorian dates), and no entry that is on none of them.
   bcal_generate(range_one_day "${OLD}|--range=19.01|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-19, Monday.+Theophany" "Nicholas")

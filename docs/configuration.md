@@ -19,6 +19,8 @@ language: de_DE        # the language: the file de_DE.yaml in a lang_dir
 entries:               # files and directories with entries
   - entries
   - fasting.yaml
+vars:                  # free values for the templates: cfg.vars.base_url
+  base_url: https://example.org
 outputs:               # what to generate
   - {backend: calendar, template: fasting.html.inja}
   - {backend: events, template: events.ics.inja, file: events-$year.ics, line_mode: crlf}
@@ -30,6 +32,7 @@ outputs:               # what to generate
 | `lang_dir` | A list of directories to look for language files, see [Languages](language.md). |
 | `language` | The language to use. `--lang=<language>` overrides it. |
 | `entries` | A list of files and directories with [entries](entries.md), in this order. |
+| `vars` | A map of free values for the templates, e.g. `base_url: https://example.org`. They are in `cfg.vars`, see [Templates](templates.md#the-project-file-cfg). |
 | `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `filter` limits the entries of the output, see below. `line_mode` (`preserve`, `crlf` or `lf`) changes the line ends of the text, see [Templates](templates.md#line-ends). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
 
 The `filter` of an output is a map of fields of the header of an entry and the values they must
