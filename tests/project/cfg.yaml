@@ -1,0 +1,8 @@
+template_dir: [tpl]
+lang_dir: [../../lang]
+language: en_US
+entries: [translated]
+vars:
+  base_url: https://example.org/cal
+  depth: 3
+outputs: [{backend: events, template: cfg.md.inja}]

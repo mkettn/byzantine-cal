@@ -155,6 +155,22 @@ Every day has:
 
 `months[].name` is the name of the month in the language. All dates are Gregorian.
 
+## The project file: `cfg`
+
+Every template has the variable `cfg`: the values of the project file as a map, as they are written
+and with their types, in all backends. Names like `template_dir` are not resolved, so
+`cfg.template_dir.0` is `tpl`. For your own values the project file has the map `vars`:
+
+```yaml
+vars:
+  base_url: https://example.org/cal
+```
+
+```
+<a href="{{ cfg.vars.base_url }}/{{ year }}.html">{{ cfg.language }}</a>
+{{ dump(cfg) }}
+```
+
 ## Syntax
 
 The inja built-ins are available (`for`, `if`, `length`, `upper`, ...), see its documentation. The

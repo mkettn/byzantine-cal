@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "entry.h"
 
 namespace YAML {
@@ -20,6 +22,10 @@ class ConfigError : public std::runtime_error {
 class ConfigFileError : public ConfigError {
   using ConfigError::ConfigError;
 };
+
+// A YAML node as JSON: lists and maps stay lists and maps, null is null, scalars are text (`1` is "1"), or
+// with `typed` bool, number or text. Throws a YAML exception for a map with a key that is not text.
+nlohmann::json yaml_to_json(const YAML::Node& node, bool typed = false);
 
 YAML::Node load_yaml_file(const std::filesystem::path& file, const char* kind);
 std::string location(const std::filesystem::path& file, const YAML::Node& node);
@@ -51,6 +57,9 @@ class ByzantineCalConfig {
 
   const std::vector<OutputSpec>& outputs() const { return outputs_; }
 
+  // The values of the file as they are written in it (names are not resolved): the variable `cfg` of the templates.
+  const nlohmann::json& cfg() const { return cfg_; }
+
   std::filesystem::path find_language_file(const std::string& language) const;
 
   std::filesystem::path find_template(const std::string& name) const;
@@ -62,6 +71,7 @@ class ByzantineCalConfig {
   std::vector<std::filesystem::path> template_dirs_;
   std::vector<std::filesystem::path> lang_dirs_;
   std::optional<std::string> language_;
+  nlohmann::json cfg_ = nlohmann::json::object();
 };
 
 }  // namespace bcal

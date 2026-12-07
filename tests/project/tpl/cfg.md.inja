@@ -1,0 +1,1 @@
+{{ cfg.vars.base_url }} {{ cfg.vars.depth + 1 }} {{ cfg.language }} {{ cfg.template_dir.0 }} {{ cfg.outputs.0.backend }}
