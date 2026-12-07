@@ -13,6 +13,19 @@
 % Inline code.
 \newcommand{\code}[1]{\texttt{#1}}
 
-% Code blocks are small, so that the lines fit on a slide.
-\usepackage{etoolbox}
-\AtBeginEnvironment{verbatim}{\small}
+% Code listings: shell comes with listings, inja is defined here.
+\usepackage{listings}
+\lstdefinelanguage{inja}{
+  morekeywords={for,in,endfor,if,else,endif,set,include,not,and,or},
+  morekeywords=[2]{existsIn,exists,length,upper,lower,escape_markdown,escape_html,escape_ics,escape_sh,dump,fold},
+  morestring=[b]",
+  alsoletter={\%},
+  morekeywords=[3]{\%\%},
+  moredelim=*[s][\color{red}]{\{\{}{\}\}},
+  moredelim=*[s][\color{red}]{\{\%}{\%\}},
+}
+\lstset{
+  basicstyle=\ttfamily\small, keywordstyle=\color{blue}, keywordstyle=[2]\color{violet}, keywordstyle=[3]\color{red},
+  stringstyle=\color{teal}, commentstyle=\color{gray}, showstringspaces=false, columns=fullflexible,
+}
+\lstdefinestyle{plain}{language={}}

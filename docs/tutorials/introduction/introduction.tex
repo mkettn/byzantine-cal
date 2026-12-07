@@ -64,7 +64,7 @@
 \section{A first project}
 
 \begin{frame}[fragile]{A project folder}
-\begin{verbatim}
+\begin{lstlisting}
 my-calendar/
   project.yaml        the configuration
   entries/
@@ -72,12 +72,12 @@ my-calendar/
     fasting.yaml      entries without a description
   tpl/
     my.md.inja        a template
-\end{verbatim}
+\end{lstlisting}
   Relative names are found relative to the project file, absolute ones as they are.
 \end{frame}
 
 \begin{frame}[fragile]{The project file}
-\begin{verbatim}
+\begin{lstlisting}
 template_dir: [tpl, /usr/local/lib/byzantine-cal/tpl]
 lang_dir: [/usr/local/lib/byzantine-cal/lang]
 language: en_US
@@ -86,7 +86,7 @@ outputs:
   - {backend: events, template: my.md.inja}
   - {backend: calendar, template: fasting.ics.inja,
      line_mode: crlf}
-\end{verbatim}
+\end{lstlisting}
   \begin{itemize}
     \item \code{template\_dir}: where templates are looked up, in this order.
     \item \code{outputs}: a \alert{backend} and a \alert{template} each.
@@ -95,13 +95,13 @@ outputs:
 \end{frame}
 
 \begin{frame}[fragile]{Running it}
-\begin{verbatim}
+\begin{lstlisting}[language=bash]
 byzantine-cal project.yaml                  # check only
 byzantine-cal --year=2027 project.yaml
 byzantine-cal -y 2027 --old -o out project.yaml
 byzantine-cal -y 2027 --lang=de_DE project.yaml
 byzantine-cal -y 2027 --range=01.12..07.12 project.yaml
-\end{verbatim}
+\end{lstlisting}
   \begin{itemize}
     \item \code{--old}: the dates are Julian, fixed dates shift by 13 days
           (\code{03.10!} is never shifted).
@@ -118,7 +118,7 @@ byzantine-cal -y 2027 --range=01.12..07.12 project.yaml
 
 \begin{frame}[fragile]{An entry in Markdown}
   One file, a YAML header, and the description as Markdown:
-\begin{verbatim}
+\begin{lstlisting}
 ---
 name: Nicholas of Myra
 type: saint
@@ -128,7 +128,7 @@ days:
 ---
 
 Bishop of *Myra* in Lycia.
-\end{verbatim}
+\end{lstlisting}
   \begin{itemize}
     \item \code{name} is the only required field, \code{days} needs at least one date.
     \item Any other field is kept as data: \code{type}, \code{rank}, \code{icon}, \dots
@@ -137,7 +137,7 @@ Bishop of *Myra* in Lycia.
 
 \begin{frame}[fragile]{Entries in YAML}
   A \code{.yaml} file holds one entry per YAML document, without a description:
-\begin{verbatim}
+\begin{lstlisting}
 name: Council of Nicaea
 type: event
 days: ["20.05"]
@@ -148,7 +148,7 @@ days:
   - "p-48..p-1": {apply_to: mon..fri, fasting: no_meat}
   - "p-48..p-1": {apply_to: "sat,sun", fasting: no_dairy}
   - "25.12": {title: Nativity, fasting: no_fish}
-\end{verbatim}
+\end{lstlisting}
   A directory of entries is read in file name order.
 \end{frame}
 
@@ -180,12 +180,12 @@ days:
 
 \begin{frame}[fragile]{Languages}
   A key \code{<field>.<language>} is the text for that language:
-\begin{verbatim}
+\begin{lstlisting}
 name: Nicholas of Myra
 name.de_DE: Nikolaus von Myra
 days:
   - "06.12": {title: Feast day, title.de_DE: Gedenktag}
-\end{verbatim}
+\end{lstlisting}
   \code{--lang=de\_DE} replaces \code{name} with \code{name.de\_DE}.
   Dates are written once: all languages share the same calendar. The match is exact
   (\code{de\_AT} does not use \code{name.de\_DE}). Month and weekday names and the
@@ -216,7 +216,7 @@ days:
 
 \begin{frame}[fragile]{Templates with inja}
   \href{https://github.com/pantor/inja}{inja} is a Jinja-like engine for C++.
-\begin{verbatim}
+\begin{lstlisting}[language=inja]
 # {{ year }}
 %% for day in days
 ## {{ day.date }}, {{ day.weekday_name }}
@@ -224,7 +224,7 @@ days:
 - **{{ escape_markdown(e.summary) }}**
 %% endfor
 %% endfor
-\end{verbatim}
+\end{lstlisting}
   \begin{itemize}
     \item \code{\{\{ expression \}\}} prints a value.
     \item A line that starts with \code{\%\%} is a statement: \code{for}, \code{if}, \code{set}.
@@ -233,7 +233,7 @@ days:
 \end{frame}
 
 \begin{frame}[fragile]{What a template can use}
-\begin{verbatim}
+\begin{lstlisting}
 all:       year, offset_days, pascha, ui.*, cfg
 events:    days[], months[]: day.date, day.weekday_name,
            day.entries[] (e.name, e.title, e.summary,
@@ -242,7 +242,7 @@ calendar:  the same, plus all months with weeks[],
            and day.data: the merged data of a day
 files:     files[]: f.path, f.relative, f.stem,
            f.extension, f.entries[]
-\end{verbatim}
+\end{lstlisting}
   \code{cfg} is the project file; \code{vars} in it holds your own values.
   Details are in \code{docs/templates.md}.
 \end{frame}
@@ -255,19 +255,19 @@ files:     files[]: f.path, f.relative, f.stem,
     \item \code{dump(x)}: structured data as text. \code{fold(text, n)}: fold a long line (iCalendar).
     \item \code{\{\% include "footer.inc.inja" \%\}}: found in a \code{template\_dir}.
   \end{itemize}
-\begin{verbatim}
+\begin{lstlisting}
 vars:
   base_url: https://example.org/cal
-\end{verbatim}
-  \begin{verbatim}
+\end{lstlisting}
+  \begin{lstlisting}[language=inja]
 <a href="{{ cfg.vars.base_url }}/{{ year }}.html">
-\end{verbatim}
+\end{lstlisting}
 \end{frame}
 
 \begin{frame}[fragile]{Example: the fasting calendar}
   A fasting calendar is an entry with \code{fasting} data and a template that shows it
   (\code{backend: calendar}):
-\begin{verbatim}
+\begin{lstlisting}[language=inja]
 %% for month in months
 %% for day in month.days
 %% if existsIn(day.data, "fasting")
@@ -275,7 +275,7 @@ vars:
 %% endif
 %% endfor
 %% endfor
-\end{verbatim}
+\end{lstlisting}
   Shipped as \code{fasting.\{html,md,ics\}.inja}. Copy one, edit it, and put your
   directory first in \code{template\_dir}.
 \end{frame}
@@ -297,7 +297,7 @@ vars:
 
 \begin{frame}[fragile]{Example: a website from the entries}
   An output \code{\{backend: files, template: site.sh.inja\}} and its template:
-\begin{verbatim}
+\begin{lstlisting}[language=inja]
 #!/bin/sh
 %% for f in files
 %% if f.extension == ".md"
@@ -307,17 +307,17 @@ pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/"
   + f.relative_directory + "/" + f.stem + ".html") }}
 %% endif
 %% endfor
-\end{verbatim}
+\end{lstlisting}
   Then: \code{byzantine-cal -y 2027 -o out project.yaml \&\& sh out/site.sh}
 \end{frame}
 
 \begin{frame}[fragile]{Automating it}
   \code{--range} is a command line argument, so the shell can compute it:
-\begin{verbatim}
+\begin{lstlisting}[language=bash]
 # from 1 January up to today (GNU date)
 byzantine-cal -y "$(date +%Y)" \
   --range="01.01..$(date +%d.%m)" -o so-far project.yaml
-\end{verbatim}
+\end{lstlisting}
   \begin{itemize}
     \item Keep the project in git: the generated files are reproducible.
     \item A \code{Makefile} or a CI job can run the generator, then \code{pandoc}, then upload.
