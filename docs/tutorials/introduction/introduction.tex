@@ -1,0 +1,336 @@
+% Build: latexmk -pdf -outdir=build introduction.tex   (in this directory)
+\documentclass{beamer}
+\input{../latex-common/preamble}
+
+\title{byzantine-cal}
+\subtitle{Calendars for a year from entries and templates}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Contents}
+  \tableofcontents
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{What is it?}
+
+\begin{frame}{What is byzantine-cal?}
+  A command line tool that generates the calendar of one year from text files.
+  \begin{itemize}
+    \item You describe \alert{what is celebrated or remembered, and when}: saints, events, fasting rules.
+    \item Dates are written the way the church year works: fixed dates (\code{25.12}) and dates
+          relative to Orthodox Pascha (\code{p+39}).
+    \item The tool resolves them for a year and hands the result to \alert{templates}.
+    \item The templates make any text format: HTML, Markdown, iCalendar, a shell script, \dots
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The idea}
+  \begin{center}
+  \begin{tikzpicture}[node distance=1.0cm]
+    \node[box] (entries) {Entries\\ \scriptsize \code{.md}, \code{.yaml}};
+    \node[box, right=of entries] (tool) {byzantine-cal\\ \scriptsize year, calendar};
+    \node[box, right=of tool] (out) {Output\\ \scriptsize \code{.html}, \code{.ics}, \dots};
+    \node[box, above=of tool] (project) {Project file\\ \scriptsize \code{project.yaml}};
+    \node[box, below=of tool] (tpl) {Templates\\ \scriptsize inja};
+    \draw[flow] (entries) -- (tool);
+    \draw[flow] (tool) -- (out);
+    \draw[flow] (project) -- (tool);
+    \draw[flow] (tpl) -- (tool);
+  \end{tikzpicture}
+  \end{center}
+  The data lives in the entries. The look of the result lives in the templates.
+  Nothing is hard-coded: a fasting calendar is just one application.
+\end{frame}
+
+\begin{frame}{Intended usage}
+  Keep \alert{one folder per project}, under version control:
+  \begin{enumerate}
+    \item Write the \alert{entries} once: they do not change from year to year.
+    \item Describe the \alert{outputs} in the project file.
+    \item Run it for a year: \code{byzantine-cal --year=2027 project.yaml}.
+    \item Publish or \alert{post-process} the results: import the \code{.ics}, convert
+          Markdown, print the HTML.
+  \end{enumerate}
+  Next year only the \code{--year} changes. Pascha moves, the entries do not.
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{A first project}
+
+\begin{frame}[fragile]{A project folder}
+\begin{verbatim}
+my-calendar/
+  project.yaml        the configuration
+  entries/
+    nicholas.md       one entry
+    fasting.yaml      entries without a description
+  tpl/
+    my.md.inja        a template
+\end{verbatim}
+  Everything is found relative to the project file.
+\end{frame}
+
+\begin{frame}[fragile]{The project file}
+\begin{verbatim}
+template_dir: [tpl, /usr/local/lib/byzantine-cal/tpl]
+lang_dir: [/usr/local/lib/byzantine-cal/lang]
+language: en_US
+entries: [entries]
+outputs:
+  - {backend: events, template: my.md.inja}
+  - {backend: calendar, template: fasting.ics.inja,
+     line_mode: crlf}
+\end{verbatim}
+  \begin{itemize}
+    \item \code{template\_dir}: where templates are looked up, in this order.
+    \item \code{outputs}: a \alert{backend} and a \alert{template} each.
+    \item Without \code{--year} the project is only \alert{checked}, with file and line on errors.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Running it}
+\begin{verbatim}
+byzantine-cal project.yaml                     # check only
+byzantine-cal --year=2027 project.yaml
+byzantine-cal -y 2027 --old -o out project.yaml
+byzantine-cal -y 2027 --lang=de_DE project.yaml
+byzantine-cal -y 2027 --range=01.12..07.12 project.yaml
+\end{verbatim}
+  \begin{itemize}
+    \item \code{--old}: the dates are Julian, fixed dates shift by 13 days
+          (\code{03.10!} is never shifted).
+    \item \code{--lang}: the language of the texts, see the language files.
+    \item \code{--range}: only the days of a range get entries.
+    \item Exit status: \code{0} ok, \code{1} invalid, \code{2} file problem, \code{3} usage.
+  \end{itemize}
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{Entries}
+
+\begin{frame}[fragile]{An entry in Markdown}
+  One file, a YAML header, and the description as Markdown:
+\begin{verbatim}
+---
+name: Nicholas of Myra
+type: saint
+days:
+  - "06.12": Feast day
+  - "09.05": Translation of the relics
+---
+
+Bishop of *Myra* in Lycia.
+\end{verbatim}
+  \begin{itemize}
+    \item \code{name} is the only required field, \code{days} needs at least one date.
+    \item Any other field is kept as data: \code{type}, \code{rank}, \code{icon}, \dots
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Entries in YAML}
+  A \code{.yaml} file holds one entry per YAML document, without a description:
+\begin{verbatim}
+name: Council of Nicaea
+type: event
+days: ["20.05"]
+---
+name: Fasting rules
+type: fasting
+days:
+  - "p-48..p-1": {apply_to: mon..fri, fasting: no_meat}
+  - "p-48..p-1": {apply_to: "sat,sun", fasting: no_dairy}
+  - "25.12": {title: Nativity, fasting: no_fish}
+\end{verbatim}
+  A directory of entries is read in file name order.
+\end{frame}
+
+\begin{frame}[fragile]{Dates}
+  \begin{tabular}{@{}ll@{}}
+    \code{25.12}           & a fixed date \\
+    \code{03.10!}          & fixed, never shifted by \code{--old} \\
+    \code{p}, \code{p+39}  & Pascha, 39 days after \\
+    \code{p-7w}            & seven weeks before Pascha \\
+    \code{p+1w>sun}        & the following Sunday \\
+    \code{01.02..14.02}    & a range, both ends included \\
+    \code{15.12..05.01}    & a range over New Year \\
+  \end{tabular}
+  \bigskip
+
+  A range can be limited to weekdays with \code{apply\_to: mon..fri}.
+\end{frame}
+
+\begin{frame}{Annotations and data}
+  The value of a day is a title, or a map of annotations:
+  \begin{itemize}
+    \item \code{title}: the reason for the day.
+    \item \code{apply\_to}: weekdays of a range.
+    \item anything else (\code{fasting}, \code{note}, \dots) is \alert{data} for the templates.
+  \end{itemize}
+  The program does not know what \code{fasting: no\_meat} means. A template does:
+  it shows it, colours it, or makes an event of it.
+\end{frame}
+
+\begin{frame}[fragile]{Languages}
+  A key \code{<field>.<language>} is the text for that language:
+\begin{verbatim}
+name: Nicholas of Myra
+name.de_DE: Nikolaus von Myra
+days:
+  - "06.12": {title: Feast day, title.de_DE: Gedenktag}
+\end{verbatim}
+  \code{--lang=de\_DE} replaces \code{name} with \code{name.de\_DE}.
+  Dates are written once: all languages share the same calendar.
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{Backends}
+
+\begin{frame}{Backends: the data a template gets}
+  A backend decides \alert{what the data is}; the template decides how it looks.
+  \medskip
+
+  \begin{tabular}{@{}lp{7.5cm}@{}}
+    \code{events}   & the days that have entries, each with its entries \\[2mm]
+    \code{calendar} & every day of the year in month grids, with entries and merged data \\[2mm]
+    \code{files}    & the files the entries come from, for scripts \\
+  \end{tabular}
+  \bigskip
+
+  An output can have a \code{filter}, for example \code{filter: \{type: saint\}}, so that one
+  project makes several documents from the same entries.
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{Templates}
+
+\begin{frame}[fragile]{Templates with inja}
+  \href{https://github.com/pantor/inja}{inja} is a Jinja-like engine for C++.
+\begin{verbatim}
+# {{ year }}
+%% for day in days
+## {{ day.date }}, {{ day.weekday_name }}
+%% for e in day.entries
+- **{{ e.name }}**: {{ e.title }}
+%% endfor
+%% endfor
+\end{verbatim}
+  \begin{itemize}
+    \item \code{\{\{ expression \}\}} prints a value.
+    \item A line that starts with \code{\%\%} is a statement: \code{for}, \code{if}, \code{set}.
+    \item Statement lines leave no blank lines in the output.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{What a template can use}
+\begin{verbatim}
+year, offset_days, pascha   the run
+ui.pascha, ui.date, ...     texts of the language file
+days[]                      day.date, day.weekday_name,
+                            day.entries[], day.data
+months[]                    month.name, month.days[]
+e.name, e.title, e.summary  an entry on a day
+e.description               the Markdown of the entry
+e.data, e.fields            annotations, header fields
+cfg                         the project file, cfg.vars.*
+\end{verbatim}
+  Details are in \code{docs/templates.md}.
+\end{frame}
+
+\begin{frame}[fragile]{Functions, filters, includes}
+  \begin{itemize}
+    \item The inja built-ins: \code{length}, \code{upper}, \code{exists}, \dots
+    \item \code{escape\_html(x)}, \code{escape\_markdown(x)}, \code{escape\_ics(x)},
+          \code{escape\_sh(x)}: always escape what you do not control.
+    \item \code{dump(x)}: structured data as text. \code{fold(text, n)}: wrap iCalendar lines.
+    \item \code{\{\% include "footer.inc.inja" \%\}}: found through \code{template\_dir}.
+  \end{itemize}
+\begin{verbatim}
+vars:
+  base_url: https://example.org/cal
+\end{verbatim}
+  \begin{verbatim}
+<a href="{{ cfg.vars.base_url }}/{{ year }}.html">
+\end{verbatim}
+\end{frame}
+
+\begin{frame}[fragile]{Example: the fasting calendar}
+  A fasting calendar is an entry with \code{fasting} data and a template that shows it:
+\begin{verbatim}
+%% for day in month.days
+%% if existsIn(day.data, "fasting")
+| {{ day.date }} | {{ day.weekday_name }} |
+  {{ dump(day.data.fasting) }} |
+%% endif
+%% endfor
+\end{verbatim}
+  Shipped as \code{fasting.\{html,md,ics\}.inja}. Copy one, edit it, and put your
+  directory first in \code{template\_dir}.
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{Postprocessing}
+
+\begin{frame}{The output is just text}
+  byzantine-cal generates files and stops. What you do with them is up to you:
+  \begin{itemize}
+    \item \code{.ics}: import into a calendar app, or publish it on a web server (use
+          \code{line\_mode: crlf}).
+    \item \code{.md}: convert with \code{pandoc} to HTML or PDF.
+    \item \code{.html}: print, or serve it as it is.
+    \item A generated \alert{script}: the \code{files} backend lists the entries' files, so a
+          template can write a shell script that converts them all.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[fragile]{Example: a website from the entries}
+  Template \code{site.sh.inja} for the \code{files} backend:
+\begin{verbatim}
+#!/bin/sh
+%% for f in files
+mkdir -p -- {{ escape_sh("site/" + f.relative_directory) }}
+pandoc {{ escape_sh(f.path) }} -o {{ escape_sh("site/"
+  + f.relative_directory + "/" + f.stem + ".html") }}
+%% endfor
+\end{verbatim}
+\begin{verbatim}
+byzantine-cal -y 2027 -o out project.yaml
+sh out/site.sh
+\end{verbatim}
+\end{frame}
+
+\begin{frame}[fragile]{Automating it}
+  \code{--range} is a command line argument, so the shell can compute it:
+\begin{verbatim}
+# this week only, e.g. from cron
+byzantine-cal -y "$(date +%Y)" \
+  --range="$(date +%d.%m)..$(date -d '+7 days' +%d.%m)" \
+  -o week project.yaml
+\end{verbatim}
+  \begin{itemize}
+    \item Keep the project in git: the generated files are reproducible.
+    \item A \code{Makefile} or a CI job can run the generator, then \code{pandoc}, then upload.
+  \end{itemize}
+\end{frame}
+
+%---------------------------------------------------------------------------
+\section{Summary}
+
+\begin{frame}{Summary}
+  \begin{itemize}
+    \item \alert{Entries} (Markdown/YAML) say what happens when.
+    \item The \alert{project file} says which outputs to make.
+    \item \alert{Backends} give a template the data: \code{events}, \code{calendar}, \code{files}.
+    \item \alert{Templates} (inja) make any text format.
+    \item \alert{Postprocessing} turns the text into calendars, pages and sites.
+  \end{itemize}
+  \medskip
+  Reference: \code{docs/} in the repository.
+\end{frame}
+
+\end{document}
