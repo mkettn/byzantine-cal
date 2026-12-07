@@ -1,4 +1,3 @@
-#include <yaml-cpp/yaml.h>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -6,6 +5,8 @@
 #include <map>
 #include <sstream>
 #include <string>
+
+#include <yaml-cpp/yaml.h>
 
 #include "day.h"
 #include "pascha.h"
