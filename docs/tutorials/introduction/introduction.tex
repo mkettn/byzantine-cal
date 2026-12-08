@@ -237,11 +237,12 @@ days:
 all:       year, offset_days, pascha, ui.*, cfg
 events:    days[], months[]: day.date, day.weekday_name,
            day.entries[] (e.name, e.title, e.summary,
-           e.description, e.fields, e.data, e.file)
+           e.fields, e.data, e.file)
 calendar:  the same, plus all months with weeks[],
            and day.data: the merged data of a day
 files:     files[]: f.path, f.relative, f.stem,
-           f.extension, f.entries[]
+           f.extension, f.entries[] (title, days[])
+text:      read_file_content(e.file.path)
 \end{lstlisting}
   \code{cfg} is the project file; \code{vars} in it holds your own values.
   Details are in \code{docs/templates.md}.

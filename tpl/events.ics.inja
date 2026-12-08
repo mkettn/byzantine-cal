@@ -9,8 +9,11 @@ UID:{{ day.date_basic }}-{{ loop.index1 }}@byzantine-cal
 DTSTAMP:{{ day.date_basic }}T000000Z
 DTSTART;VALUE=DATE:{{ day.date_basic }}
 {{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}
-%% if e.description != ""
-{{ fold("DESCRIPTION:" + escape_ics(e.description), 75) }}
+%% if e.file.extension == ".md"
+%% set body = read_file_content(e.file.path)
+%% if body != ""
+{{ fold("DESCRIPTION:" + escape_ics(body), 75) }}
+%% endif
 %% endif
 END:VEVENT
 %% endfor

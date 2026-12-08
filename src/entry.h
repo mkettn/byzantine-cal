@@ -23,7 +23,6 @@ struct Entry {
   std::string name;
   std::string type;         // for example saint or event, empty without one
   std::string lang;         // the language of the entry, empty without one
-  std::string description;  // the Markdown after the header, empty in a .yaml file
   std::vector<EntryDay> days;
   nlohmann::json fields = nlohmann::json::object();  // all fields of the header but the days
   std::filesystem::path file;
@@ -36,8 +35,8 @@ using EntryFilter = std::map<std::string, std::vector<std::string>>;
 // that is a list matches if one of its items does. An empty filter matches every entry.
 bool matches(const Entry& entry, const EntryFilter& filter);
 
-// The text of an entry file as its description is: for a .md file without the header (between two lines
-// of `---`), without blank lines around it. The text of any other file is returned as it is.
+// The text of an entry file: for a .md file without the header (between two lines of `---`) and without
+// blank lines around it. The text of any other file is returned as it is.
 // std::invalid_argument for a .md file whose header is not closed.
 std::string entry_body(const std::filesystem::path& file, const std::string& text);
 

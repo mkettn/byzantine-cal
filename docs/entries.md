@@ -8,7 +8,8 @@ such file is read, in the byte order of the file names, and other files are skip
 ## Markdown files
 
 A `.md` file is one entry. It starts with a YAML header between two lines of `---`. Everything after
-the header is the description of the entry, as Markdown.
+the header is the text of the entry, as Markdown. It is not kept in memory: a template reads it with
+`read_file_content()`, see [Templates](templates.md#syntax).
 
 ```
 ---
@@ -126,7 +127,7 @@ language is generated.
 ## From C++
 
 `load_entry_file()`, `load_entries()` and `load_entry_paths()` (`src/entry.h`) read a file, a directory
-and a list of files and directories into `Entry`s with the `name`, `type`, `lang`, `description`,
+and a list of files and directories into `Entry`s with the `name`, `type`, `lang`,
 `days` and the `file`. An item of `days` (`EntryDay`) has a `Day`, an optional `end` for a range, a
 `title`, the weekdays it `apply_to` and the other annotations as `data`. The three functions take the
 language as an optional last argument, compared exactly (`de_de` is not `de_DE`): the texts of that

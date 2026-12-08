@@ -79,7 +79,7 @@ nlohmann::json entries_json(const CalendarDay& day, const FileMap& files) {
     const auto& title = ref.day->title;
     entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"file", files.at(ref.entry)},
                        {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
-                       {"description", ref.entry->description}, {"data", ref.day->data}});
+                       {"data", ref.day->data}});
   }
   return entries;
 }

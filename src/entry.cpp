@@ -202,8 +202,6 @@ std::vector<Entry> load_markdown(const fs::path& file, const std::optional<std::
     header += line + "\n";
   }
   if (!closed) fail(file, 1, "the header is not closed by a line of ---");
-  std::stringstream body;
-  body << in.rdbuf();
 
   YAML::Node root;
   try {
@@ -212,7 +210,6 @@ std::vector<Entry> load_markdown(const fs::path& file, const std::optional<std::
     fail(file, e.mark.is_null() ? 1 : e.mark.line + 2, "YAML syntax error: " + e.msg);
   }
   Entry entry = parse_entry(file, root, 2, language);
-  entry.description = trim_lines(body.str());
   return {entry};
 }
 

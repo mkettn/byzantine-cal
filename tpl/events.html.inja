@@ -13,8 +13,11 @@
 <h3>{{ day.date }}, {{ escape_html(day.weekday_name) }}</h3>
 %% for e in day.entries
 <h4>{{ escape_html(e.summary) }}</h4>
-%% if e.description != ""
-<p>{{ escape_html(e.description) }}</p>
+%% if e.file.extension == ".md"
+%% set body = read_file_content(e.file.path)
+%% if body != ""
+<p>{{ escape_html(body) }}</p>
+%% endif
 %% endif
 %% endfor
 %% endfor

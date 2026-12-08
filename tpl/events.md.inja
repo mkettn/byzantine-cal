@@ -10,9 +10,12 @@
 %% for e in day.entries
 
 #### {{ escape_markdown(e.summary) }}
-%% if e.description != ""
+%% if e.file.extension == ".md"
+%% set body = read_file_content(e.file.path)
+%% if body != ""
 
-{{ e.description }}
+{{ body }}
+%% endif
 %% endif
 %% endfor
 %% endfor

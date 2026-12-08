@@ -14,10 +14,11 @@ makes the text of any format of it. Without a `file` the output is written to th
 | Backend | Data | Shipped templates |
 |---|---|---|
 | `calendar` | A calendar of the year: every day, in month grids, with its entries. | The fasting calendar as an example: `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
-| `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
+| `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with the text of their `.md` files. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 | `files` | The files that the entries come from. | None: a template makes a script or a list of them, see [The files backend](#the-files-backend). |
 
-The descriptions of the entries are Markdown, and only the events templates show them.
+The text of an entry file is Markdown, it is not kept in the data of the backends: the events templates read it
+with `read_file_content()` (see [Syntax](#syntax)) for the `.md` files, so a `.yaml` entry has no text.
 `events.md.inja` writes them as they are, `events.html.inja` escapes them and does not render the
 Markdown, and `events.ics.inja` puts the text in the description of the event.
 
@@ -49,10 +50,9 @@ Every entry of the calendar is in it: to show only some, use the `filter` of the
 | `type` | The type of the entry, empty without one. |
 | `title` | The title of the item that is on the day, empty without one. |
 | `summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
-| `description` | The text after the header of a `.md` entry, which is Markdown. |
 | `data` | The annotations of the item, as a map. |
 | `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
-| `file` | The file that the entry was read from, see below. |
+| `file` | The file that the entry was read from, see below. The text of a `.md` file is `read_file_content(e.file.path)`. |
 
 ### The file of an entry
 
@@ -182,7 +182,7 @@ program adds the following:
 
 - **`escape_markdown(text)`** puts a backslash before every character that has a meaning in
   Markdown, and turns newlines into `<br>`. Use it for anything that is not controlled by the
-  template, which is the names and the language texts. The `description` of an entry is Markdown
+  template, which is the names and the language texts. The text of an entry file is Markdown
   itself, and is meant to be written as it is.
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
@@ -191,10 +191,10 @@ program adds the following:
   quote in it is written as `'\''`.
 - **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
-- **`read_file_content(path)`** is the text of a file, read when the template runs, so a template of the
-  files backend does not need the descriptions of all entries in its data. For a `.md` file the header (the YAML between two lines of `---`) and the
-  blank lines around the text are left out, so it is the description of an entry: `{{ read_file_content(f.path) }}`
-  with the `path` of a file of the [files backend](#the-files-backend). Other files are read as they
+- **`read_file_content(path)`** is the text of a file, read when the template runs, so the text of the entries
+  is not kept in memory. For a `.md` file the header (the YAML between two lines of `---`) and the
+  blank lines around the text are left out, so it is the text of an entry: `{{ read_file_content(e.file.path) }}`,
+  `e.file` being the [file of an entry](#the-file-of-an-entry), or `f.path` for a file of the [files backend](#the-files-backend). Other files are read as they
   are. A file that cannot be read is an error (exit status 2).
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
