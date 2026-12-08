@@ -141,7 +141,7 @@ class CalendarBackend : public Backend {
   }
 };
 
-// The files that the entries come from: for each one its path and the entries of it. The entries are the
+// The files that the entries come from: for each one its path and its entries, with their days. The entries are the
 // ones of the calendar, so the filter of the output selects the files. `sort_by_date`: see Backend::model().
 class FilesBackend : public Backend {
  public:
@@ -150,17 +150,14 @@ class FilesBackend : public Backend {
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
                        const std::filesystem::path& project_dir, bool sort_by_date) const override {
     std::map<const Entry*, std::size_t> first_day;   // the index of the first day that has the entry
-    std::map<const Entry*, nlohmann::json> days_of;  // the days of the run that have the entry, with its title and data
-    for (std::size_t i = 0; i < calendar.size(); ++i) {
-      const auto& day = *(calendar.begin() + static_cast<std::ptrdiff_t>(i));
-      for (const auto& ref : day.entries) {
+    std::map<const Entry*, std::vector<std::pair<std::size_t, const EntryDay*>>> days_of;   // day index, item
+    for (std::size_t i = 0; i < calendar.size(); ++i)
+      for (const auto& ref : (calendar.begin() + static_cast<std::ptrdiff_t>(i))->entries) {
         first_day.emplace(ref.entry, i);
-        auto json = day_json(day.date, language);
-        json["title"] = ref.day->title;
-        json["data"] = ref.day->data;
-        days_of.try_emplace(ref.entry, nlohmann::json::array()).first->second.push_back(std::move(json));
+        days_of[ref.entry].emplace_back(i, ref.day);
       }
-    }
+    std::vector<std::string> dates;   // `date` of each day of the calendar
+    for (const auto& day : calendar) dates.push_back(day_json(day.date, language)["date"]);
 
     std::vector<nlohmann::json> files;
     std::vector<std::size_t> first;   // of each file, the first day of its entries
@@ -176,10 +173,12 @@ class FilesBackend : public Backend {
         first.push_back(calendar.size());
       }
       const auto i = static_cast<std::size_t>(at - seen.begin());
-      const auto days = days_of.find(&entry);
+      auto days = nlohmann::json::array();
+      for (const auto& [day, item] : days_of[&entry]) {
+        days.push_back({{"date", dates[day]}, {"title", item->title}, {"data", item->data}});
+      }
       files[i]["entries"].push_back({{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields},
-                                     {"title", entry.days.front().title}, {"description", entry.description},
-                                     {"days", days == days_of.end() ? nlohmann::json::array() : days->second}});
+                                     {"title", entry.days.front().title}, {"description", entry.description}, {"days", std::move(days)}});
       if (const auto day = first_day.find(&entry); day != first_day.end()) first[i] = std::min(first[i], day->second);
     }
 

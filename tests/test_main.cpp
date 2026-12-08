@@ -188,6 +188,7 @@ int main() {
     c.add_entry(off);
     const auto j = bcal::find_backend("files").model(c, lang());
     CHECK(j["year"] == 2026 && j["ui"]["fasting"] == "Fasting" && j["files"].size() == 4 && j["files"][3]["name"] == "e.md");
+    CHECK(j["files"][3]["entries"][0]["days"].empty() && j["files"][0]["entries"][0]["days"][0]["date"] == "2026-01-01");   // E is on no day
     CHECK(j["files"][0]["path"] == "/x/a.md" && j["files"][0]["directory"] == "/x" && j["files"][0]["name"] == "a.md");
     CHECK(j["files"][0]["stem"] == "a" && j["files"][0]["extension"] == ".md" && j["files"][0]["entries"].size() == 1);
     CHECK(j["files"][1]["path"] == "/x/b.yaml" && j["files"][1]["entries"].size() == 2 && j["files"][1]["entries"][1]["name"] == "C");

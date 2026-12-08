@@ -113,7 +113,7 @@ The files backend lists the files that the entries come from, to generate someth
 a shell script that converts the Markdown files to HTML, a list of pages for a website, an index.
 The entries are the ones of the output, so its `filter` selects the files (see
 [Configuration](configuration.md#the-project-file)): a file is in the list if one of its entries
-passes. It does not depend on the days of the entries, but the entries are the ones of the language
+passes. The files do not depend on the days of the entries, but the entries are the ones of the language
 of the run (see [Entries](entries.md#the-fields): `lang`). Entry files of every kind are listed,
 also `.yaml` ones: a template that converts Markdown tests `f.extension == ".md"`. Paths are not
 resolved, so a directory that is listed twice through a symlink gives its files twice.
@@ -127,7 +127,7 @@ come last, and files with the same day keep the order of the entries. A file has
 | Name | Content |
 |---|---|
 | `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
-| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of its first day, as written), `description` (the Markdown after the header, without it) and `days`: the days of the run that it is on, in order, each a [day](#days) with the `title` and `data` of that day item. A `.md` file has one, a `.yaml` file one for each YAML document. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its `days` in the file), `description` (the Markdown after the header, without it) and `days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
 for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This
