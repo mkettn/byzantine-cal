@@ -141,6 +141,8 @@ int main(int argc, char** argv) {
     std::vector<Planned> outputs;
     for (const auto& output : config.outputs()) {
       const auto& backend = bcal::find_backend(output.backend);
+      if (output.sort == "date" && output.backend != "files")
+        throw bcal::ConfigError(project.string() + ": sort: date is for the files backend");
       const auto template_path = config.find_template(output.template_file);
       const auto path = bcal::output_path(output.file, output.template_file, generate ? year : 2000, lang);
       const bool varies = !generate && output.file && output.file->find('$') != std::string::npos;  // by year or language
@@ -154,13 +156,14 @@ int main(int argc, char** argv) {
     const auto find = [&](const std::string& l) { return config.find_language_file(l); };
     const bcal::Language language(find(*name), find);
     const auto find_template = [&config](const std::string& n) { return config.find_template(n); };
-    const bcal::GenerateContext context{project.parent_path(), find_template, config.cfg()};
+    bcal::GenerateContext context{project.parent_path(), find_template, config.cfg()};
     const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
     for (const auto& output : outputs) {
       bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter, in the range
       if (range) calendar.limit_to(*range);
       for (const auto& entry : entries)
         if (bcal::matches(entry, output.spec->filter)) calendar.add_entry(entry);
+      context.sort_by_date = output.spec->sort == "date";
       const auto text =
           bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language, context);
       files.emplace_back(directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode));

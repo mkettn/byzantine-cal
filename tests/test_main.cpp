@@ -209,6 +209,23 @@ int main() {
     CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["file"]["relative_directory"] == ".");
     CHECK(make_entry("N", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}}).file.empty());   // not from a file
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
+    // sort_by_date: by the first day of an entry in the year, the files without a day last
+    bcal::YearCalendar by_date(2026);
+    auto dated = [&](const char* file, const char* date) {
+      auto e = make_entry(file, "", {{D(date), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}});
+      e.file = std::string("/x/") + file;
+      by_date.add_entry(e);
+    };
+    dated("late.md", "20.12"); dated("none.md", "29.02"); dated("early.md", "05.01"); dated("both.md", "20.12");
+    dated("late.md", "06.01");   // the second entry of a file with an earlier day
+    auto names = [&](bool sort) {
+      std::string out;
+      const auto model = bcal::find_backend("files").model(by_date, lang(), "/x", sort);
+      for (const auto& f : model["files"]) out += f["name"].get<std::string>() + ";";
+      return out;
+    };
+    CHECK(names(false) == "late.md;none.md;early.md;both.md;");
+    CHECK(names(true) == "early.md;late.md;both.md;none.md;");
   }
 
   // --- templates
