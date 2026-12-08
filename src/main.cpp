@@ -141,8 +141,6 @@ int main(int argc, char** argv) {
     std::vector<Planned> outputs;
     for (const auto& output : config.outputs()) {
       const auto& backend = bcal::find_backend(output.backend);
-      if (output.sort == "date" && output.backend != "files")
-        throw bcal::ConfigError(project.string() + ": sort: date is for the files backend");
       const auto template_path = config.find_template(output.template_file);
       const auto path = bcal::output_path(output.file, output.template_file, generate ? year : 2000, lang);
       const bool varies = !generate && output.file && output.file->find('$') != std::string::npos;  // by year or language

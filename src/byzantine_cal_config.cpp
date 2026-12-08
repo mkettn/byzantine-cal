@@ -153,6 +153,8 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
         }
         if (output.backend.empty() || output.template_file.empty())
           throw ConfigError(location(file, item) + "an output needs a backend and a template");
+        if (output.sort == "date" && output.backend != "files")
+          throw ConfigError(location(file, item) + "sort: date is for the files backend");
         outputs_.push_back(std::move(output));
       }
     } else {

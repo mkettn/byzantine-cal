@@ -142,8 +142,7 @@ class CalendarBackend : public Backend {
 };
 
 // The files that the entries come from: for each one its path and the entries of it. The entries are the
-// ones of the calendar, so the filter of the output selects the files. With `sort_by_date` the files are
-// ordered by the first day of the year that one of their entries is on, the others last.
+// ones of the calendar, so the filter of the output selects the files. `sort_by_date`: see Backend::model().
 class FilesBackend : public Backend {
  public:
   std::string name() const override { return "files"; }
@@ -151,7 +150,7 @@ class FilesBackend : public Backend {
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
                        const std::filesystem::path& project_dir, bool sort_by_date) const override {
     std::map<const Entry*, std::size_t> first_day;   // the index of the first day that has the entry
-    for (std::size_t i = 0; i < calendar.size(); ++i)
+    for (std::size_t i = 0; sort_by_date && i < calendar.size(); ++i)
       for (const auto& ref : (calendar.begin() + static_cast<std::ptrdiff_t>(i))->entries) first_day.emplace(ref.entry, i);
 
     std::vector<nlohmann::json> files;

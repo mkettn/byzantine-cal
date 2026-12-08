@@ -145,6 +145,7 @@ if(BUILD_TESTING)
   bcal_expect_args(vars_not_a_map "${PRJ}/bad/vars.yaml|--year=2026|-o|${OUT}/vars_bad" 1 "vars must be a map")
   bcal_generate(files_sorted "${PRJ}/files-sorted.yaml|--year=2026" 0 "" files.sh "theophany.*nicholas")
   bcal_expect_args(sort_bad_backend "${PRJ}/bad/sort-events.yaml|--year=2026|-o|${OUT}/sort_bad" 1 "sort: date is for the files backend")
+  bcal_generate(files_sorted_old "${OLD}|${PRJ}/files-sorted.yaml" 0 "" files.sh "fasting.*theophany.*nicholas")
   bcal_expect_args(sort_bad_value "${PRJ}/bad/sort-value.yaml|--year=2026|-o|${OUT}/sort_bad2" 1 "sort must be entries or date")
   bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   # --range: the days of a range (Gregorian dates), and no entry that is on none of them.
