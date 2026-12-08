@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <map>
+#include <numeric>
 #include <utility>
 
 #include "byzantine_cal_config.h"
@@ -90,7 +91,7 @@ class EventsBackend : public Backend {
   std::string name() const override { return "events"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
-                       const std::filesystem::path& project_dir) const override {
+                       const std::filesystem::path& project_dir, bool) const override {
     const auto files = files_of(calendar, project_dir);
     return model_of(calendar, language, [&](const CalendarDay& day, nlohmann::json& json) {
       json["entries"] = entries_json(day, files);
@@ -106,7 +107,7 @@ class CalendarBackend : public Backend {
   std::string name() const override { return "calendar"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
-                       const std::filesystem::path& project_dir) const override {
+                       const std::filesystem::path& project_dir, bool) const override {
     const auto files = files_of(calendar, project_dir);
     nlohmann::json days = nlohmann::json::array(), months = nlohmann::json::array(), week = nlohmann::json::array();
     auto end_week = [&] {
@@ -141,15 +142,19 @@ class CalendarBackend : public Backend {
 };
 
 // The files that the entries come from: for each one its path and the entries of it. The entries are the
-// ones of the calendar, so the filter of the output selects the files.
+// ones of the calendar, so the filter of the output selects the files. `sort_by_date`: see Backend::model().
 class FilesBackend : public Backend {
  public:
   std::string name() const override { return "files"; }
 
   nlohmann::json model(const YearCalendar& calendar, const Language& language,
-                       const std::filesystem::path& project_dir) const override {
-    auto model = base_model(calendar, language);
-    nlohmann::json files = nlohmann::json::array();
+                       const std::filesystem::path& project_dir, bool sort_by_date) const override {
+    std::map<const Entry*, std::size_t> first_day;   // the index of the first day that has the entry
+    for (std::size_t i = 0; sort_by_date && i < calendar.size(); ++i)
+      for (const auto& ref : (calendar.begin() + static_cast<std::ptrdiff_t>(i))->entries) first_day.emplace(ref.entry, i);
+
+    std::vector<nlohmann::json> files;
+    std::vector<std::size_t> first;   // of each file, the first day of its entries
     std::vector<std::string> seen;
     for (const auto& entry : calendar.entries()) {
       auto file = file_json(entry.file, project_dir);
@@ -159,11 +164,19 @@ class FilesBackend : public Backend {
         at = seen.end() - 1;
         file["entries"] = nlohmann::json::array();
         files.push_back(std::move(file));
+        first.push_back(calendar.size());
       }
-      files[static_cast<size_t>(at - seen.begin())]["entries"].push_back(
-          {{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields}});
+      const auto i = static_cast<std::size_t>(at - seen.begin());
+      files[i]["entries"].push_back({{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields}});
+      if (const auto day = first_day.find(&entry); day != first_day.end()) first[i] = std::min(first[i], day->second);
     }
-    model["files"] = std::move(files);
+
+    std::vector<std::size_t> order(files.size());
+    std::iota(order.begin(), order.end(), 0);
+    if (sort_by_date) std::stable_sort(order.begin(), order.end(), [&](auto a, auto b) { return first[a] < first[b]; });
+    auto model = base_model(calendar, language);
+    model["files"] = nlohmann::json::array();
+    for (const auto i : order) model["files"].push_back(std::move(files[i]));
     return model;
   }
 };
@@ -182,7 +195,7 @@ const Backend& find_backend(const std::string& name) {
 
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
                      const Language& language, const GenerateContext& context) {
-  auto model = backend.model(calendar, language, context.project_dir);
+  auto model = backend.model(calendar, language, context.project_dir, context.sort_by_date);
   model["cfg"] = context.cfg;
   return render_template(model, template_text, context.find_include);
 }

@@ -1,0 +1,5 @@
+template_dir: [../tpl]
+lang_dir: [../../../lang]
+language: en_US
+entries: [../entries]
+outputs: [{backend: events, template: events.md.inja, sort: date}]

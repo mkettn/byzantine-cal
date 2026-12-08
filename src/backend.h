@@ -19,8 +19,9 @@ class Backend {
 
   virtual std::string name() const = 0;
   // `project_dir` is the directory of the project file (empty: the current directory), for paths.
+  // `sort_by_date` orders the files of the files backend by their first day, the others ignore it.
   virtual nlohmann::json model(const YearCalendar& calendar, const Language& language,
-                               const std::filesystem::path& project_dir = {}) const = 0;
+                               const std::filesystem::path& project_dir = {}, bool sort_by_date = false) const = 0;
 };
 
 // ConfigError for an unknown name.
@@ -31,6 +32,7 @@ struct GenerateContext {
   std::filesystem::path project_dir;        // for the paths of the files, see Backend::model()
   TemplateFinder find_include;              // finds the files of `{% include %}`, see render_template()
   nlohmann::json cfg = nlohmann::json::object();   // the project file, the variable `cfg` of the template
+  bool sort_by_date = false;                // see Backend::model()
 };
 
 // Renders the text of a template with the model of the backend, and `cfg`. TemplateError if the template fails.

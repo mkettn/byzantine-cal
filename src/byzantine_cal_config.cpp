@@ -107,7 +107,7 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
         OutputSpec output;
         for (const auto& kv : item) {
           const std::string key = kv.first.IsScalar() ? kv.first.Scalar() : "";
-          if (key != "backend" && key != "template" && key != "file" && key != "line_mode" && key != "filter")
+          if (key != "backend" && key != "template" && key != "file" && key != "line_mode" && key != "sort" && key != "filter")
             throw ConfigError(location(file, kv.first) + "unknown key of an output" +
                               (kv.first.IsScalar() ? " \"" + key + "\"" : ""));
           if (key == "filter") {
@@ -145,10 +145,16 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
             if (value != "preserve" && value != "crlf" && value != "lf")
               throw ConfigError(location(file, kv.second) + "line_mode must be preserve, crlf or lf");
             output.line_mode = value;
+          } else if (key == "sort") {
+            if (value != "entries" && value != "date")
+              throw ConfigError(location(file, kv.second) + "sort must be entries or date");
+            output.sort = value;
           }
         }
         if (output.backend.empty() || output.template_file.empty())
           throw ConfigError(location(file, item) + "an output needs a backend and a template");
+        if (output.sort == "date" && output.backend != "files")
+          throw ConfigError(location(file, item) + "sort: date is for the files backend");
         outputs_.push_back(std::move(output));
       }
     } else {

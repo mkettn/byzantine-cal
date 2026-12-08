@@ -119,7 +119,10 @@ also `.yaml` ones: a template that converts Markdown tests `f.extension == ".md"
 resolved, so a directory that is listed twice through a symlink gives its files twice.
 
 The data are `year`, `offset_days`, `pascha`, `ui` and `files`, the files in the order of the
-entries, each one once. A file has:
+entries, each one once. With `sort: date` in the output they
+follow the calendar instead: a file is placed by the first day of the year that one of its entries is
+on (the days of the run, so after `--old` and within `--range`), files whose entries are on no day
+come last, and files with the same day keep the order of the entries. A file has:
 
 | Name | Content |
 |---|---|
