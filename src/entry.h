@@ -36,6 +36,11 @@ using EntryFilter = std::map<std::string, std::vector<std::string>>;
 // that is a list matches if one of its items does. An empty filter matches every entry.
 bool matches(const Entry& entry, const EntryFilter& filter);
 
+// The text of an entry file as its description is: for a .md file without the header (between two lines
+// of `---`), without blank lines around it. The text of any other file is returned as it is.
+// std::invalid_argument for a .md file whose header is not closed.
+std::string entry_body(const std::filesystem::path& file, const std::string& text);
+
 // The entries of a file: a .md file has one entry, a .yaml file one for each YAML document. With a
 // language, the key `<field>.<language>` replaces `<field>`.
 // Throws std::invalid_argument, with the line, for an invalid file and ConfigFileError if it

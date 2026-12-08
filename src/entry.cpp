@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 
@@ -164,6 +165,22 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
   }
   return entry;
 }
+
+}  // namespace
+
+std::string entry_body(const fs::path& file, const std::string& text) {
+  if (file.extension() != ".md") return text;
+  std::istringstream in(text);
+  std::string line;
+  const bool has_line = static_cast<bool>(std::getline(in, line));
+  if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);  // a byte order mark
+  if (!has_line || !is_fence(line)) return text;
+  while (std::getline(in, line))
+    if (is_fence(line)) return trim_lines(std::string(std::istreambuf_iterator<char>(in), {}));
+  fail(file, 1, "the header is not closed by a line of ---");
+}
+
+namespace {
 
 std::vector<Entry> load_markdown(const fs::path& file, const std::optional<std::string>& language) {
   std::ifstream in;

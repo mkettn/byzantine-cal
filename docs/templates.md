@@ -191,9 +191,9 @@ program adds the following:
   quote in it is written as `'\''`.
 - **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
-- **`read_file_content(path)`** is the text of a file, read when the template runs, so a big project
-  does not keep it in memory. For a `.md` file the header (the YAML between two lines of `---`) and the
-  blank lines after it are left out, so it is the description of an entry: `{{ read_file_content(f.path) }}`
+- **`read_file_content(path)`** is the text of a file, read when the template runs, so a template of the
+  files backend does not need the descriptions of all entries in its data. For a `.md` file the header (the YAML between two lines of `---`) and the
+  blank lines around the text are left out, so it is the description of an entry: `{{ read_file_content(f.path) }}`
   with the `path` of a file of the [files backend](#the-files-backend). Other files are read as they
   are. A file that cannot be read is an error (exit status 2).
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes

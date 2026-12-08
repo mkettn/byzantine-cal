@@ -264,10 +264,15 @@ int main() {
       Sandbox sb;
       const auto md = sb.write("a.md", "---\nname: A\n---\n\n\n  indented *body*\n---\nmore\n");
       const auto plain = sb.write("b.md", "no header\n");
+      const auto crlf = sb.write("d.md", "---\r\nname: D\r\n---\r\n\r\nx\r\ny\r\n\r\n");
+      const auto only = sb.write("e.md", "---\nname: E\n---\n");
+      const auto bom = sb.write("f.md", "\xEF\xBB\xBF---\nname: F\n---\nz\n");
       const auto yaml = sb.write("c.yaml", "---\nname: C\n---\nname: D\n");
       const auto body = [&](const std::filesystem::path& f) { return render("{{ read_file_content(f) }}", {{"f", f.string()}}); };
-      CHECK(body(md) == "  indented *body*\n---\nmore\n" && body(plain) == "no header\n" && body(yaml) == "---\nname: C\n---\nname: D\n");
+      CHECK(body(md) == "  indented *body*\n---\nmore" && body(plain) == "no header\n" && body(crlf) == "x\r\ny" && body(only) == "" && body(bom) == "z" && body(yaml) == "---\nname: C\n---\nname: D\n");
       CHECK(throws<bcal::TemplateFileError>([&] { body(sb.dir / "none.md"); }));
+      const auto open = sb.write("g.md", "---\nname: G\n");
+      CHECK(throws<bcal::TemplateError>([&] { body(open); }));   // the header is not closed
     }
     // fold(text, octets) in a template
     CHECK(render("{{ fold(\"abcdefgh\", 5) }}") == "abcde\n fgh" && render("{{ fold(\"SUMMARY:\" + escape_ics(x), 8) }}", {{"x", "a,b"}}) == "SUMMARY:\n a\\,b");

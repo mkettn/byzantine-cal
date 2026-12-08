@@ -35,11 +35,6 @@ std::string fold_lines(const std::string& text, size_t octets);
 // An unknown mode is a std::invalid_argument.
 std::string apply_line_mode(const std::string& text, const std::string& mode);
 
-// The text of an entry file without its header: a `.md` file starts with a header between two lines of `---`,
-// which is left out together with the blank lines after it. Other files are read as they are.
-// TemplateFileError if it cannot be read.
-std::string read_entry_body(const std::filesystem::path& file);
-
 // The text of a template file. TemplateFileError if it cannot be read.
 std::string read_template(const std::filesystem::path& file);
 
