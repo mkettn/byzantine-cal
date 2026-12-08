@@ -436,6 +436,17 @@ int main() {
     CHECK(ehtml.find("<!DOCTYPE html>\n<html>\n") == 0 && ehtml.find("<h3>2026-01-07, Wednesday</h3>\n<h4>A&lt;b&gt;&amp;: x &quot;y&quot;</h4>\n"
                                                                     "<p>Line 1<br>Line &lt;2&gt;</p>\n") != std::string::npos);
     CHECK(ehtml.compare(ehtml.size() - 8, 8, "</html>\n") == 0);
+    {   // `body` of the template is set again for every .md entry, and not read for the others
+      bcal::YearCalendar seq(2026);
+      Sandbox sb;
+      auto yaml = make_entry("Y", "", {{D("01.01"), ""}});
+      yaml.file = sb.write("y.yaml", "name: Y\ndays: [\"01.01\"]\n");
+      seq.add_entry(make_entry("First", "", {{D("01.01"), ""}}, "text one"));
+      seq.add_entry(make_entry("Empty", "", {{D("01.01"), ""}}));
+      seq.add_entry(yaml);
+      const auto out = text_of("events", "events.md.inja", seq);
+      CHECK(out.find("text one") != std::string::npos && out.find("text one", out.find("text one") + 1) == std::string::npos);
+    }
     h.add_entry(make_entry("No description", "event", {{D("26.12"), ""}}));
     const auto nodesc = text_of("events", "events.html.inja", h);
     CHECK(nodesc.find("<h4>No description</h4>\n</body>") != std::string::npos && nodesc.find("<p></p>") == std::string::npos);   // no empty paragraph
