@@ -127,7 +127,7 @@ come last, and files with the same day keep the order of the entries. A file has
 | Name | Content |
 |---|---|
 | `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
-| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of its first day, as written), `description` (the Markdown after the header, without it) and `days`: the days of the run that it is on, in order, each a [day](#days) with the `title` and `data` of that day item. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
 for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This

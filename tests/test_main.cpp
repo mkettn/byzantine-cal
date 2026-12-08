@@ -209,6 +209,15 @@ int main() {
     CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["file"]["relative_directory"] == ".");
     CHECK(make_entry("N", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}}).file.empty());   // not from a file
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
+    {
+      auto e = make_entry("T", "", {{D("06.12"), "Feast", std::nullopt, bcal::all_weekdays(), {{"note", "x"}}}, {D("29.02"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}});
+      e.description = "Body *text*";
+      bcal::YearCalendar t(2026);
+      t.add_entry(e);
+      const auto entry = bcal::find_backend("files").model(t, lang())["files"][0]["entries"][0];
+      CHECK(entry["title"] == "Feast" && entry["description"] == "Body *text*" && entry["days"].size() == 1);
+      CHECK(entry["days"][0]["date"] == "2026-12-06" && entry["days"][0]["title"] == "Feast" && entry["days"][0]["data"]["note"] == "x");
+    }
     // sort_by_date: by the first day of an entry in the year, the files without a day last
     bcal::YearCalendar by_date(2026);
     auto dated = [&](const char* file, const char* date) {
