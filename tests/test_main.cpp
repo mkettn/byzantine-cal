@@ -212,11 +212,10 @@ int main() {
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
     {
       auto e = make_entry("T", "", {{D("06.12"), "Feast", std::nullopt, bcal::all_weekdays(), {{"note", "x"}}}, {D("29.02"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}});
-      e.description = "Body *text*";
       bcal::YearCalendar t(2026);
       t.add_entry(e);
       const auto entry = bcal::find_backend("files").model(t, lang())["files"][0]["entries"][0];
-      CHECK(entry["title"] == "Feast" && entry["description"] == "Body *text*" && entry["days"].size() == 1);
+      CHECK(entry["title"] == "Feast" && !entry.contains("description") && entry["days"].size() == 1);
       CHECK(entry["days"][0]["date"] == "2026-12-06" && entry["days"][0]["title"] == "Feast" && entry["days"][0]["data"]["note"] == "x");
     }
     // sort_by_date: by the first day of an entry in the year, the files without a day last
@@ -261,6 +260,15 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
     CHECK(bcal::escape_sh("a b") == "'a b'" && bcal::escape_sh("it's") == "'it'\\''s'" && bcal::escape_sh("") == "''");
     CHECK(render("{{ escape_sh(\"a b\") }}") == "'a b'");
+    {
+      Sandbox sb;
+      const auto md = sb.write("a.md", "---\nname: A\n---\n\n\n  indented *body*\n---\nmore\n");
+      const auto plain = sb.write("b.md", "no header\n");
+      const auto yaml = sb.write("c.yaml", "---\nname: C\n---\nname: D\n");
+      const auto body = [&](const std::filesystem::path& f) { return render("{{ read_file_content(f) }}", {{"f", f.string()}}); };
+      CHECK(body(md) == "  indented *body*\n---\nmore\n" && body(plain) == "no header\n" && body(yaml) == "---\nname: C\n---\nname: D\n");
+      CHECK(throws<bcal::TemplateFileError>([&] { body(sb.dir / "none.md"); }));
+    }
     // fold(text, octets) in a template
     CHECK(render("{{ fold(\"abcdefgh\", 5) }}") == "abcde\n fgh" && render("{{ fold(\"SUMMARY:\" + escape_ics(x), 8) }}", {{"x", "a,b"}}) == "SUMMARY:\n a\\,b");
     CHECK(throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\", 1) }}"); }) && throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\") }}"); }));

@@ -1,6 +1,6 @@
 %% for f in files
 %% for e in f.entries
-{{ e.name }}={{ e.title }}={{ e.description }}={% for d in e.days %}{{ d.date }} {{ d.title }};{% endfor %}
+{{ e.name }}={{ e.title }}={{ read_file_content(f.path) }}={% for d in e.days %}{{ d.date }} {{ d.title }};{% endfor %}
 
 %% endfor
 %% endfor

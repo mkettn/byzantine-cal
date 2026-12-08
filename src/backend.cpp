@@ -178,7 +178,7 @@ class FilesBackend : public Backend {
         days.push_back({{"date", dates[day]}, {"title", item->title}, {"data", item->data}});
       }
       files[i]["entries"].push_back({{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields},
-                                     {"title", entry.days.front().title}, {"description", entry.description}, {"days", std::move(days)}});
+                                     {"title", entry.days.front().title}, {"days", std::move(days)}});
       if (const auto day = first_day.find(&entry); day != first_day.end()) first[i] = std::min(first[i], day->second);
     }
 

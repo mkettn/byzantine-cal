@@ -127,7 +127,7 @@ come last, and files with the same day keep the order of the entries. A file has
 | Name | Content |
 |---|---|
 | `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
-| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its `days` in the file), `description` (the Markdown after the header, without it) and `days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its `days` in the file) and `days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
 for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This
@@ -191,6 +191,11 @@ program adds the following:
   quote in it is written as `'\''`.
 - **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
+- **`read_file_content(path)`** is the text of a file, read when the template runs, so a big project
+  does not keep it in memory. For a `.md` file the header (the YAML between two lines of `---`) and the
+  blank lines after it are left out, so it is the description of an entry: `{{ read_file_content(f.path) }}`
+  with the `path` of a file of the [files backend](#the-files-backend). Other files are read as they
+  are. A file that cannot be read is an error (exit status 2).
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
   not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}`.

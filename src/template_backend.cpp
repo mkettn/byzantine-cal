@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <set>
 #include <sstream>
 #include <string_view>
@@ -150,6 +151,9 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     env.add_callback("dump", 1, [](inja::Arguments& args) {   // text as it is, anything else as JSON text
       return args.at(0)->is_string() ? args.at(0)->get<std::string>() : args.at(0)->dump();
     });
+    env.add_callback("read_file_content", 1, [](inja::Arguments& args) {
+      return read_entry_body(args.at(0)->get<std::string>());
+    });
     env.add_callback("escape_sh", 1, [](inja::Arguments& args) {
       return escape_sh(args.at(0)->get<std::string>());
     });
@@ -168,13 +172,37 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
   }
 }
 
-std::string read_template(const std::filesystem::path& file) {
+namespace {
+std::string read_text(const std::filesystem::path& file, const char* kind) {
   std::ifstream in(file);
   if (!in || !std::filesystem::is_regular_file(file))
-    throw TemplateFileError("cannot read template " + file.string());
+    throw TemplateFileError(std::string("cannot read ") + kind + " " + file.string());
   std::stringstream ss;
   ss << in.rdbuf();
   return ss.str();
+}
+}  // namespace
+
+std::string read_template(const std::filesystem::path& file) { return read_text(file, "template"); }
+
+std::string read_entry_body(const std::filesystem::path& file) {
+  auto text = read_text(file, "file");
+  if (file.extension() != ".md") return text;
+  if (text.rfind("\xEF\xBB\xBF", 0) == 0) text.erase(0, 3);   // a byte order mark
+  auto is_fence = [](const std::string& line) {
+    return line.rfind("---", 0) == 0 && line.find_first_not_of(" \t\r", 3) == std::string::npos;
+  };
+  std::istringstream in(text);
+  std::string line;
+  if (!std::getline(in, line) || !is_fence(line)) return text;
+  while (std::getline(in, line))
+    if (is_fence(line)) break;
+  const std::string rest(std::istreambuf_iterator<char>(in), {});
+  size_t start = 0;   // after the blank lines
+  for (auto end = rest.find('\n'); end != std::string::npos && rest.find_first_not_of(" \t\r", start) >= end;
+       end = rest.find('\n', start))
+    start = end + 1;
+  return rest.substr(start);
 }
 
 }  // namespace bcal
