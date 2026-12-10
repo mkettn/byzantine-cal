@@ -55,6 +55,13 @@ outputs:
   - {backend: events, template: events.md.inja, file: great.md, filter: {rank: great}}
 ```
 
+Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
+the project file, as it was given (a symlink is not followed). The first directory that has the
+file wins.
+
+Unknown options, an option that is set twice, a value of the wrong type and a file with several
+YAML documents are errors. They are reported with the file and the line.
+
 ## Running a command
 
 An output can have a command that processes its file, for example the script of the `files` backend:
@@ -65,18 +72,12 @@ outputs:
 ```
 
 `run` is a shell command (`sh -c`) that runs in the project directory after the file is written. `{file}`
-in it is the path of the file, quoted for the shell. `cleanup: true` deletes the file after the command
-succeeded; it needs `run`. A command that fails makes the exit status 1, and the file stays.
+in it is the path of the file, quoted for the shell: write it without quotes of your own. `cleanup: true` deletes the file after the command
+succeeded; it needs `run`. The output of the command goes to the terminal, as it is. A command that fails makes the exit status 1, and
+the file stays. The commands run in the order of the outputs, each one right after its own file is written.
 
 The commands run only with `--allow-run`: a project file can then run anything, so use it for projects
 you trust. Without it they are skipped with a warning, and the files are written as usual.
-
-Names in `template_dir`, `lang_dir` and `entries` are either absolute, or relative to the directory of
-the project file, as it was given (a symlink is not followed). The first directory that has the
-file wins.
-
-Unknown options, an option that is set twice, a value of the wrong type and a file with several
-YAML documents are errors. They are reported with the file and the line.
 
 ## The example configuration
 

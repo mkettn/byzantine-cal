@@ -85,7 +85,7 @@ byzantine-cal --year=2026 --range=01.12..07.12 project.yaml  # only the days of 
 Without installing, run it from the build directory with a project file that points at the sources,
 see [Running without installing](docs/configuration.md#running-without-installing).
 
-Exit status: `0` success, `1` the project or an entry is invalid or a template fails (errors are
+Exit status: `0` success, `1` the project or an entry is invalid, a template fails or a `run` command fails (errors are
 logged to stderr, with line numbers), `2` a file cannot be read (also a directory) or written, or no
 template or language file is found, `3` wrong command line.
 

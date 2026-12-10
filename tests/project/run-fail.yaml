@@ -2,4 +2,4 @@ template_dir: [tpl]
 lang_dir: [../../lang]
 language: en_US
 entries: [entries]
-outputs: [{backend: files, template: files.sh.inja, file: run.sh, run: 'exit 3'}]
+outputs: [{backend: files, template: files.sh.inja, file: run.sh, run: 'exit 3', cleanup: true}]

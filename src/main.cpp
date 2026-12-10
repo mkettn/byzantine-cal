@@ -61,8 +61,8 @@ Options:
   -h --help     Show this help.
   --version     Show version.
 
-Exit status: 0 = valid, 1 = invalid, 2 = a file could not be read or written,
-3 = wrong command line.
+Exit status: 0 = valid, 1 = invalid or a command failed, 2 = a file could not be
+read or written, 3 = wrong command line.
 )";
 
 int main(int argc, char** argv) {
@@ -218,7 +218,7 @@ int main(int argc, char** argv) {
     const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
     if (result != 0) {
       spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
-      status = 1;
+      if (status == 0) status = 1;
     } else if (cleanup) {
       fs::remove(file, ec);
     }
