@@ -10,6 +10,8 @@
 
 #include <inja/inja.hpp>
 
+#include "entry.h"
+
 #include "byzantine_cal_config.h"
 
 namespace bcal {
@@ -108,6 +110,17 @@ std::string apply_line_mode(const std::string& text, const std::string& mode) {
   return out;
 }
 
+namespace {
+std::string read_text(const std::filesystem::path& file, const char* kind) {
+  std::ifstream in(file);
+  if (!in || !std::filesystem::is_regular_file(file))
+    throw TemplateFileError(std::string("cannot read ") + kind + " " + file.string());
+  std::stringstream ss;
+  ss << in.rdbuf();
+  return ss.str();
+}
+}  // namespace
+
 std::string render_template(const nlohmann::json& model, const std::string& template_text,
                             const TemplateFinder& find_include) {
   try {
@@ -150,6 +163,10 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     env.add_callback("dump", 1, [](inja::Arguments& args) {   // text as it is, anything else as JSON text
       return args.at(0)->is_string() ? args.at(0)->get<std::string>() : args.at(0)->dump();
     });
+    env.add_callback("read_file_content", 1, [](inja::Arguments& args) {
+      const std::filesystem::path file = args.at(0)->get<std::string>();
+      return entry_body(file, read_text(file, "file"));
+    });
     env.add_callback("escape_sh", 1, [](inja::Arguments& args) {
       return escape_sh(args.at(0)->get<std::string>());
     });
@@ -168,13 +185,6 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
   }
 }
 
-std::string read_template(const std::filesystem::path& file) {
-  std::ifstream in(file);
-  if (!in || !std::filesystem::is_regular_file(file))
-    throw TemplateFileError("cannot read template " + file.string());
-  std::stringstream ss;
-  ss << in.rdbuf();
-  return ss.str();
-}
+std::string read_template(const std::filesystem::path& file) { return read_text(file, "template"); }
 
 }  // namespace bcal

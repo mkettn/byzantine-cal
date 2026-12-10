@@ -14,10 +14,11 @@ makes the text of any format of it. Without a `file` the output is written to th
 | Backend | Data | Shipped templates |
 |---|---|---|
 | `calendar` | A calendar of the year: every day, in month grids, with its entries. | The fasting calendar as an example: `fasting.html.inja` and `fasting.md.inja`: a table for each month with days that have a fasting rule. `fasting.ics.inja`: an iCalendar file (RFC 5545) with an all-day event for every day with a rule: the rule is its summary and the reason (the title, or the name of the entry) its description. |
-| `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with their descriptions. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
+| `events` | The days with entries. | `events.html.inja` and `events.md.inja`: the entries of each day, with the text of their `.md` files. `events.ics.inja`: an iCalendar file with an all-day event for every entry on a day. |
 | `files` | The files that the entries come from. | None: a template makes a script or a list of them, see [The files backend](#the-files-backend). |
 
-The descriptions of the entries are Markdown, and only the events templates show them.
+The text of an entry file is Markdown, it is not kept in the data of the backends: the events templates read it
+with `read_file_content()` (see [Syntax](#syntax)) for the `.md` files, so a `.yaml` entry has no text.
 `events.md.inja` writes them as they are, `events.html.inja` escapes them and does not render the
 Markdown, and `events.ics.inja` puts the text in the description of the event.
 
@@ -41,23 +42,23 @@ The data are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` (the texts of 
 [language](language.md): `ui.date` and so on), `days` (the days with entries, in order) and `months`
 (the months that have such a day, each with `number`, `name` and its `days`). A day has the list `entries`.
 Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
-[Configuration](configuration.md#the-project-file)). An entry has:
+[Configuration](configuration.md#the-project-file)). An entry has the following. What the program adds, and is
+not a field of the entry file, starts with an underscore (`_summary`, `_file`):
 
 | Name | Content |
 |---|---|
 | `name` | The name of the entry. |
 | `type` | The type of the entry, empty without one. |
 | `title` | The title of the item that is on the day, empty without one. |
-| `summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
-| `description` | The text after the header of a `.md` entry, which is Markdown. |
+| `_summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
 | `data` | The annotations of the item, as a map. |
 | `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
-| `file` | The file that the entry was read from, see below. |
+| `_file` | The file that the entry was read from, see below. The text of a `.md` file is `read_file_content(e._file.path)`. |
 
 ### The file of an entry
 
 The `file` of an entry is known to the template, to link to other documents, for example to the page
-that is made of the file: `[{{ e.name }}]({{ e.file.relative_directory }}/{{ e.file.stem }}.html)`. It is
+that is made of the file: `[{{ e.name }}]({{ e._file.relative_directory }}/{{ e._file.stem }}.html)`. It is
 the same in the calendar backend, and a file of the files backend has the same values:
 
 | Name | Content |
@@ -113,7 +114,7 @@ The files backend lists the files that the entries come from, to generate someth
 a shell script that converts the Markdown files to HTML, a list of pages for a website, an index.
 The entries are the ones of the output, so its `filter` selects the files (see
 [Configuration](configuration.md#the-project-file)): a file is in the list if one of its entries
-passes. It does not depend on the days of the entries, but the entries are the ones of the language
+passes. The files do not depend on the days of the entries (except with `--range`, which leaves out the entries on none of its days), but the entries are the ones of the language
 of the run (see [Entries](entries.md#the-fields): `lang`). Entry files of every kind are listed,
 also `.yaml` ones: a template that converts Markdown tests `f.extension == ".md"`. Paths are not
 resolved, so a directory that is listed twice through a symlink gives its files twice.
@@ -127,7 +128,7 @@ come last, and files with the same day keep the order of the entries. A file has
 | Name | Content |
 |---|---|
 | `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
-| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang` and `fields`. A `.md` file has one, a `.yaml` file one for each YAML document. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its days in the file) and `_days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
 for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This
@@ -182,7 +183,7 @@ program adds the following:
 
 - **`escape_markdown(text)`** puts a backslash before every character that has a meaning in
   Markdown, and turns newlines into `<br>`. Use it for anything that is not controlled by the
-  template, which is the names and the language texts. The `description` of an entry is Markdown
+  template, which is the names and the language texts. The text of an entry file is Markdown
   itself, and is meant to be written as it is.
 - **`escape_html(text)`** escapes `&`, `<`, `>` and both quotes, and turns newlines into `<br>`. Use
   it for the data and the language texts.
@@ -191,9 +192,14 @@ program adds the following:
   quote in it is written as `'\''`.
 - **`dump(value)`** turns structured data, such as a list or a map, into text (JSON), for the
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
+- **`read_file_content(path)`** is the text of a file, read when the template runs, so the text of the entries
+  is not kept in memory. For a `.md` file the header (the YAML between two lines of `---`) and the
+  blank lines around the text are left out, so it is the text of an entry: `{{ read_file_content(e._file.path) }}`,
+  `e._file` being the [file of an entry](#the-file-of-an-entry), or `f.path` for a file of the [files backend](#the-files-backend). Other files are read as they
+  are. A file that cannot be read is an error (exit status 2).
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
-  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}`.
+  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e._summary), 75) }}`.
   The line ends stay the ones of the text, and `line_mode` changes them afterwards.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
@@ -213,7 +219,7 @@ An example that lists the entries of each day:
 ```
 %% for day in days
 %% for e in day.entries
-- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e.summary) }}
+- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e._summary) }}
 %% endfor
 %% endfor
 ```

@@ -57,11 +57,14 @@ struct Sandbox {
   }
 };
 static bcal::Entry load_one(const std::filesystem::path& file) { return bcal::load_entry_file(file).at(0); }
-static bcal::Entry make_entry(const char* name, const char* type, std::vector<bcal::EntryDay> days, const char* description = "") {
+// A non-empty `body` is the text of the file `file` of the entry, which a template reads with read_file_content().
+static bcal::Entry make_entry(const char* name, const char* type, std::vector<bcal::EntryDay> days, const char* body = "") {
+  static Sandbox bodies;
+  static int count = 0;
   bcal::Entry e;
   e.name = name;
   e.type = type;
-  e.description = description;
+  if (*body) e.file = bodies.write(("body" + std::to_string(++count) + ".md").c_str(), std::string("---\nname: x\n---\n\n") + body + "\n\n");
   e.days = std::move(days);
   return e;
 }
@@ -188,6 +191,7 @@ int main() {
     c.add_entry(off);
     const auto j = bcal::find_backend("files").model(c, lang());
     CHECK(j["year"] == 2026 && j["ui"]["fasting"] == "Fasting" && j["files"].size() == 4 && j["files"][3]["name"] == "e.md");
+    CHECK(j["files"][3]["entries"][0]["_days"].empty() && j["files"][0]["entries"][0]["_days"][0]["date"] == "2026-01-01");   // E is on no day
     CHECK(j["files"][0]["path"] == "/x/a.md" && j["files"][0]["directory"] == "/x" && j["files"][0]["name"] == "a.md");
     CHECK(j["files"][0]["stem"] == "a" && j["files"][0]["extension"] == ".md" && j["files"][0]["entries"].size() == 1);
     CHECK(j["files"][1]["path"] == "/x/b.yaml" && j["files"][1]["entries"].size() == 2 && j["files"][1]["entries"][1]["name"] == "C");
@@ -204,11 +208,19 @@ int main() {
     // the file of an entry is known to the templates of the other backends
     const auto ev = bcal::find_backend("events").model(c, lang(), "/y");
     const auto& on_new_year = ev["days"][0]["entries"];                  // A, B, C and D are on 1 January
-    CHECK(on_new_year.size() == 4 && on_new_year[0]["file"]["path"] == "/x/a.md" && on_new_year[0]["file"]["relative"] == "../x/a.md");
-    CHECK(on_new_year[1]["file"]["name"] == "b.yaml" && on_new_year[2]["file"]["path"] == "/x/b.yaml" && on_new_year[0]["file"]["stem"] == "a");
-    CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["file"]["relative_directory"] == ".");
+    CHECK(on_new_year.size() == 4 && on_new_year[0]["_file"]["path"] == "/x/a.md" && on_new_year[0]["_file"]["relative"] == "../x/a.md");
+    CHECK(on_new_year[1]["_file"]["name"] == "b.yaml" && on_new_year[2]["_file"]["path"] == "/x/b.yaml" && on_new_year[0]["_file"]["stem"] == "a");
+    CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["_file"]["relative_directory"] == ".");
     CHECK(make_entry("N", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}}).file.empty());   // not from a file
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
+    {
+      auto e = make_entry("T", "", {{D("06.12"), "Feast", std::nullopt, bcal::all_weekdays(), {{"note", "x"}}}, {D("29.02"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}});
+      bcal::YearCalendar t(2026);
+      t.add_entry(e);
+      const auto entry = bcal::find_backend("files").model(t, lang())["files"][0]["entries"][0];
+      CHECK(entry["title"] == "Feast" && entry["_days"].size() == 1);
+      CHECK(entry["_days"][0]["date"] == "2026-12-06" && entry["_days"][0]["title"] == "Feast" && entry["_days"][0]["data"]["note"] == "x");
+    }
     // sort_by_date: by the first day of an entry in the year, the files without a day last
     bcal::YearCalendar by_date(2026);
     auto dated = [&](const char* file, const char* date) {
@@ -251,6 +263,20 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
     CHECK(bcal::escape_sh("a b") == "'a b'" && bcal::escape_sh("it's") == "'it'\\''s'" && bcal::escape_sh("") == "''");
     CHECK(render("{{ escape_sh(\"a b\") }}") == "'a b'");
+    {
+      Sandbox sb;
+      const auto md = sb.write("a.md", "---\nname: A\n---\n\n\n  indented *body*\n---\nmore\n");
+      const auto plain = sb.write("b.md", "no header\n");
+      const auto crlf = sb.write("d.md", "---\r\nname: D\r\n---\r\n\r\nx\r\ny\r\n\r\n");
+      const auto only = sb.write("e.md", "---\nname: E\n---\n");
+      const auto bom = sb.write("f.md", "\xEF\xBB\xBF---\nname: F\n---\nz\n");
+      const auto yaml = sb.write("c.yaml", "---\nname: C\n---\nname: D\n");
+      const auto body = [&](const std::filesystem::path& f) { return render("{{ read_file_content(f) }}", {{"f", f.string()}}); };
+      CHECK(body(md) == "  indented *body*\n---\nmore" && body(plain) == "no header\n" && body(crlf) == "x\r\ny" && body(only) == "" && body(bom) == "z" && body(yaml) == "---\nname: C\n---\nname: D\n");
+      CHECK(throws<bcal::TemplateFileError>([&] { body(sb.dir / "none.md"); }));
+      const auto open = sb.write("g.md", "---\nname: G\n");
+      CHECK(throws<bcal::TemplateError>([&] { body(open); }));   // the header is not closed
+    }
     // fold(text, octets) in a template
     CHECK(render("{{ fold(\"abcdefgh\", 5) }}") == "abcde\n fgh" && render("{{ fold(\"SUMMARY:\" + escape_ics(x), 8) }}", {{"x", "a,b"}}) == "SUMMARY:\n a\\,b");
     CHECK(throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\", 1) }}"); }) && throws<bcal::TemplateError>([&] { render("{{ fold(\"abc\") }}"); }));
@@ -385,8 +411,8 @@ int main() {
     const auto& first = ej["days"][0]["entries"];
     CHECK(first.size() == 2 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
     CHECK(first[1]["name"] == "Rules" && first[1]["type"] == "fasting" && first[0]["fields"].is_object());   // nothing is left out
-    CHECK(first[0]["summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["summary"] == "Nicholas");
-    CHECK(first[0]["description"] == "Bishop of *Myra*.\nMore." && first[0]["data"].is_object());
+    CHECK(first[0]["_summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["_summary"] == "Nicholas");
+    CHECK(!first[0].contains("description") && first[0]["data"].is_object() && first[0]["_file"]["extension"] == ".md");
     const auto md = text_of("events", "events.md.inja", e);
     CHECK(md.find("# 2026\n\nPascha: 2026-04-12\n\n## January\n\n### 2026-01-07, Wednesday\n\n#### Nicholas: Feast, day\n\n"
                   "Bishop of *Myra*.\nMore.\n") == 0);                // the description is Markdown: not escaped
@@ -410,6 +436,17 @@ int main() {
     CHECK(ehtml.find("<!DOCTYPE html>\n<html>\n") == 0 && ehtml.find("<h3>2026-01-07, Wednesday</h3>\n<h4>A&lt;b&gt;&amp;: x &quot;y&quot;</h4>\n"
                                                                     "<p>Line 1<br>Line &lt;2&gt;</p>\n") != std::string::npos);
     CHECK(ehtml.compare(ehtml.size() - 8, 8, "</html>\n") == 0);
+    {   // `body` of the template is set again for every .md entry, and not read for the others
+      bcal::YearCalendar seq(2026);
+      Sandbox sb;
+      auto yaml = make_entry("Y", "", {{D("01.01"), ""}});
+      yaml.file = sb.write("y.yaml", "name: Y\ndays: [\"01.01\"]\n");
+      seq.add_entry(make_entry("First", "", {{D("01.01"), ""}}, "text one"));
+      seq.add_entry(make_entry("Empty", "", {{D("01.01"), ""}}));
+      seq.add_entry(yaml);
+      const auto out = text_of("events", "events.md.inja", seq);
+      CHECK(out.find("text one") != std::string::npos && out.find("text one", out.find("text one") + 1) == std::string::npos);
+    }
     h.add_entry(make_entry("No description", "event", {{D("26.12"), ""}}));
     const auto nodesc = text_of("events", "events.html.inja", h);
     CHECK(nodesc.find("<h4>No description</h4>\n</body>") != std::string::npos && nodesc.find("<p></p>") == std::string::npos);   // no empty paragraph
@@ -702,11 +739,10 @@ int main() {
         "---\nname: Nicholas\ndays:\n  - \"06.12\": feast day\n    \"p+7\": translation\n  - \"09.05\"\n---\n\n"
         "Bishop of *Myra*.\n\nMore.\n\n");
     const auto s = load_one(file);
-    CHECK(s.name == "Nicholas" && s.description == "Bishop of *Myra*.\n\nMore." && s.file == file);
+    CHECK(s.name == "Nicholas" && s.file == file);
     CHECK(s.days.size() == 3 && s.days[0].title == "feast day" && s.days[0].day.month == 12);
     CHECK(s.days[1].title == "translation" && s.days[1].day.kind == bcal::Day::Kind::Pascha);
     CHECK(s.days[2].title.empty() && s.days[2].day.day == 9);
-    CHECK(load_one(sb.write("e.md", "---\r\nname: A\r\ndays: [\"01.01\"]\r\n---\r\n")).description.empty());
     auto bad = [&](const char* name, const std::string& text, const char* msg) {
       try { load_one(sb.write(name, text)); } catch (const std::invalid_argument& e) {
         return std::string(e.what()).find(msg) != std::string::npos;
@@ -800,12 +836,12 @@ int main() {
     CHECK(bad("b11.md", "---\nname: A\ndays:\n  - \"01.01\":\n---\n", "b11.md:4: the title"));
     CHECK(bad("b12.md", "---\nname:\ndays: [\"01.01\"]\n---\n", "b12.md:2: name must be"));
     CHECK(bad("b13.md", "---\r\nname: A\r\ndays: [\"31.04\"]\r\n---\r\n", "b13.md:3: invalid date"));
-    CHECK(load_one(sb.write("bom.md", "\xEF\xBB\xBF---\nname: A\ndays: [05.10]\n---\nx\n---\ny\n")).description == "x\n---\ny");
+    CHECK(load_one(sb.write("bom.md", "\xEF\xBB\xBF---\nname: A\ndays: [05.10]\n---\nx\n---\ny\n")).name == "A");   // a byte order mark
     {
       const auto many = bcal::load_entry_file(sb.write("m.yaml",
           "name: A\ntype: event\ndays: [\"01.01\"]\n---\nname: B\nlang: de_DE\ndays:\n  - \"p+1\": x\n"));
       CHECK(many.size() == 2 && many[0].name == "A" && many[0].type == "event" && many[1].name == "B");
-      CHECK(many[0].description.empty() && many[1].lang == "de_DE" && many[1].days[0].title == "x");
+      CHECK(many[1].lang == "de_DE" && many[1].days[0].title == "x");
       CHECK(bcal::load_entry_file(sb.write("none.yaml", "")).empty());
       CHECK(bcal::load_entry_file(sb.write("trail.yaml", "name: A\ndays: [\"01.01\"]\n---\n")).size() == 1);
       CHECK(bcal::load_entry_file(sb.write("gap.yaml", "name: A\ndays: [\"01.01\"]\n---\n---\n# nothing\n---\nname: B\ndays: [\"02.01\"]\n")).size() == 2);
