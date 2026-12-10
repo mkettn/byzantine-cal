@@ -56,7 +56,7 @@ Options:
                 Language of month and weekday names and of the entries: the
                 name of a language file in a lang_dir of the project file,
                 e.g. de_DE. Overrides the language option. Needs --year.
-  --allow-run   Run the commands of the run option of the outputs, after their
+  --allow-run   Run the commands of the postprocess option of the outputs, after their
                 files are written. Without it they are skipped. Needs --year.
   -h --help     Show this help.
   --version     Show version.
@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
   const fs::path project = args["<project_file>"].asString();
   struct Written {
     fs::path file;
-    std::string text, run;
+    std::string text, postprocess;
     bool cleanup;
   };
   std::vector<Written> files;  // what to write, and where
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
       context.sort_by_date = output.spec->sort == "date";
       const auto text =
           bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language, context);
-      files.push_back({directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode), output.spec->run,
+      files.push_back({directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode), output.spec->postprocess,
                        output.spec->cleanup});
     }
   } catch (const bcal::ConfigFileError& e) {
@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
   // Any failure to write is an error, also one that only shows when closing the file. The command of an
   // output runs in the project directory, after its file is written.
   int status = 0;
-  for (const auto& [file, text, run, cleanup] : files) {
+  for (const auto& [file, text, postprocess, cleanup] : files) {
     std::error_code ec;
     if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
     std::ofstream out(file, std::ios::binary);
@@ -205,12 +205,12 @@ int main(int argc, char** argv) {
       continue;
     }
     spdlog::info("wrote {}", file.string());
-    if (run.empty()) continue;
+    if (postprocess.empty()) continue;
     if (!args["--allow-run"].asBool()) {
       spdlog::warn("not running the command for {}: use --allow-run", file.string());
       continue;
     }
-    std::string command = run;
+    std::string command = postprocess;
     const auto quoted = bcal::escape_sh(fs::absolute(file).string());
     for (auto at = command.find("{file}"); at != std::string::npos; at = command.find("{file}", at + quoted.size()))
       command.replace(at, 6, quoted);

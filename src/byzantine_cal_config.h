@@ -38,7 +38,7 @@ struct OutputSpec {
   std::string template_file;        // a name in a template_dir
   std::optional<std::string> file;  // relative to the output directory, default: the template's name
   std::string line_mode = "preserve";  // preserve, crlf or lf
-  std::string run;                     // a shell command to run after the file is written, `{file}` is its path
+  std::string postprocess;             // a shell command to run after the file is written, `{file}` is its path
   bool cleanup = false;                // delete the file after the command succeeded
   std::string sort = "entries";        // the order of the files of a files backend: entries or date
 };

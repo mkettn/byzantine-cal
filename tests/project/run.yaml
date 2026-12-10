@@ -2,4 +2,4 @@ template_dir: [tpl]
 lang_dir: [../../lang]
 language: en_US
 entries: [entries]
-outputs: [{backend: files, template: files.sh.inja, file: run.sh, run: 'sed s/mkdir/MKDIR/ {file} > {file}.ran', cleanup: true}]
+outputs: [{backend: files, template: files.sh.inja, file: run.sh, postprocess: 'sed s/mkdir/MKDIR/ {file} > {file}.ran', cleanup: true}]

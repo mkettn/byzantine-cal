@@ -151,7 +151,7 @@ if(BUILD_TESTING)
   bcal_generate(run_skipped "${PRJ}/run.yaml|--year=2026" 0 "use --allow-run" run.sh "mkdir")
   bcal_generate(run_fails "${PRJ}/run-fail.yaml|--year=2026|--allow-run" 1 "failed .status 3." run.sh "mkdir")   # the file stays
   bcal_expect_args(run_spaces "${PRJ}/run.yaml|--year=2026|--allow-run|-o|${OUT}/run spaces" 0 "running")
-  bcal_expect_args(cleanup_alone "${PRJ}/bad/cleanup-alone.yaml|--year=2026|-o|${OUT}/cleanup_alone" 1 "cleanup needs a run command")
+  bcal_expect_args(cleanup_alone "${PRJ}/bad/cleanup-alone.yaml|--year=2026|-o|${OUT}/cleanup_alone" 1 "cleanup needs a postprocess command")
   bcal_expect_args(allow_run_needs_year "${PRJ}/run.yaml|--allow-run" 3 "need --year")
   bcal_generate(files_sorted "${PRJ}/files-sorted.yaml|--year=2026" 0 "" files.sh "theophany.*nicholas")
   bcal_expect_args(sort_bad_backend "${PRJ}/bad/sort-events.yaml|--year=2026|-o|${OUT}/sort_bad" 1 "sort: date is for the files backend")
