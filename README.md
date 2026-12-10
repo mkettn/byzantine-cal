@@ -78,6 +78,7 @@ byzantine-cal --year=2026 --range=01.12..07.12 project.yaml  # only the days of 
 | `-y`, `--year=<year>` | Generate the outputs of this year. |
 | `--old` | The dates are in the old (Julian) calendar: shift the fixed dates by 13 days, except the ones with `!`. Needs `--year`. |
 | `-r`, `--range=<range>` | Only the days of this range get entries, see [Dates](docs/dates.md#limiting-a-run-to-a-range). Needs `--year`. |
+| `--allow-run` | Run the `run` commands of the outputs, see [Configuration](docs/configuration.md#running-a-command). Needs `--year`. |
 | `-o`, `--output-dir=<dir>` | The directory of the generated files, by default the current one. Needs `--year`. |
 | `-l`, `--lang=<language>` | The language, overriding the project file. Needs `--year`. |
 
