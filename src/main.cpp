@@ -1,10 +1,12 @@
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
+#include <sys/wait.h>
 
 #include <docopt/docopt.h>
 
 #include <charconv>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -54,11 +56,13 @@ Options:
                 Language of month and weekday names and of the entries: the
                 name of a language file in a lang_dir of the project file,
                 e.g. de_DE. Overrides the language option. Needs --year.
+  --allow-run   Run the commands of the postprocess option of the outputs, after their
+                files are written. Without it they are skipped. Needs --year.
   -h --help     Show this help.
   --version     Show version.
 
-Exit status: 0 = valid, 1 = invalid, 2 = a file could not be read or written,
-3 = wrong command line.
+Exit status: 0 = valid, 1 = invalid or a command failed, 2 = a file could not be
+read or written, 3 = wrong command line.
 )";
 
 int main(int argc, char** argv) {
@@ -94,9 +98,9 @@ int main(int argc, char** argv) {
   const bool generate = static_cast<bool>(args["--year"]);
   if (generate ? !parse_int(args["--year"].asString(), year) ||
                      year < bcal::kMinYear || year > bcal::kMaxYear
-               : args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"]) {
+               : args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"] || args["--allow-run"].asBool()) {
     spdlog::error(generate ? "year must be a whole number in 1..9999"
-                           : "--old, --range, --output-dir and --lang need --year");
+                           : "--old, --range, --output-dir, --lang and --allow-run need --year");
     return 3;
   }
   std::optional<bcal::DayRange> range;
@@ -112,7 +116,11 @@ int main(int argc, char** argv) {
 
   namespace fs = std::filesystem;
   const fs::path project = args["<project_file>"].asString();
-  std::vector<std::pair<fs::path, std::string>> files;  // what to write, and where
+  struct Written {
+    fs::path file;
+    std::string text, postprocess;
+  };
+  std::vector<Written> files;  // what to write, and where
   try {
     spdlog::debug("reading {}", project.string());
     const bcal::ByzantineCalConfig config(project);
@@ -164,7 +172,7 @@ int main(int argc, char** argv) {
       context.sort_by_date = output.spec->sort == "date";
       const auto text =
           bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language, context);
-      files.emplace_back(directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode));
+      files.push_back({directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode), output.spec->postprocess});
     }
   } catch (const bcal::ConfigFileError& e) {
     spdlog::error("{}", e.what());
@@ -180,9 +188,10 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  // Any failure to write is an error, also one that only shows when closing the file.
+  // Any failure to write is an error, also one that only shows when closing the file. The command of an
+  // output runs in the project directory, after its file is written.
   int status = 0;
-  for (const auto& [file, text] : files) {
+  for (const auto& [file, text, postprocess] : files) {
     std::error_code ec;
     if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
     std::ofstream out(file, std::ios::binary);
@@ -191,8 +200,23 @@ int main(int argc, char** argv) {
     if (out.fail()) {
       spdlog::error("cannot write {}", file.string());
       status = 2;
-    } else {
-      spdlog::info("wrote {}", file.string());
+      continue;
+    }
+    spdlog::info("wrote {}", file.string());
+    if (postprocess.empty()) continue;
+    if (!args["--allow-run"].asBool()) {
+      spdlog::warn("not running the command for {}: use --allow-run", file.string());
+      continue;
+    }
+    std::string command = postprocess;
+    const auto quoted = bcal::escape_sh(fs::absolute(file).string());
+    for (auto at = command.find("{file}"); at != std::string::npos; at = command.find("{file}", at + quoted.size()))
+      command.replace(at, 6, quoted);
+    spdlog::info("running {}", command);
+    const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
+    if (result != 0) {
+      spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
+      if (status == 0) status = 1;
     }
   }
   return status;
