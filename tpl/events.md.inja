@@ -9,9 +9,9 @@
 ### {{ day.date }}, {{ escape_markdown(day.weekday_name) }}
 %% for e in day.entries
 
-#### {{ escape_markdown(e.summary) }}
-%% if e.file.extension == ".md"
-%% set body = read_file_content(e.file.path)
+#### {{ escape_markdown(e._summary) }}
+%% if e._file.extension == ".md"
+%% set body = read_file_content(e._file.path)
 %% if body != ""
 
 {{ body }}

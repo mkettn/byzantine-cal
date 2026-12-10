@@ -191,7 +191,7 @@ int main() {
     c.add_entry(off);
     const auto j = bcal::find_backend("files").model(c, lang());
     CHECK(j["year"] == 2026 && j["ui"]["fasting"] == "Fasting" && j["files"].size() == 4 && j["files"][3]["name"] == "e.md");
-    CHECK(j["files"][3]["entries"][0]["days"].empty() && j["files"][0]["entries"][0]["days"][0]["date"] == "2026-01-01");   // E is on no day
+    CHECK(j["files"][3]["entries"][0]["_days"].empty() && j["files"][0]["entries"][0]["_days"][0]["date"] == "2026-01-01");   // E is on no day
     CHECK(j["files"][0]["path"] == "/x/a.md" && j["files"][0]["directory"] == "/x" && j["files"][0]["name"] == "a.md");
     CHECK(j["files"][0]["stem"] == "a" && j["files"][0]["extension"] == ".md" && j["files"][0]["entries"].size() == 1);
     CHECK(j["files"][1]["path"] == "/x/b.yaml" && j["files"][1]["entries"].size() == 2 && j["files"][1]["entries"][1]["name"] == "C");
@@ -208,9 +208,9 @@ int main() {
     // the file of an entry is known to the templates of the other backends
     const auto ev = bcal::find_backend("events").model(c, lang(), "/y");
     const auto& on_new_year = ev["days"][0]["entries"];                  // A, B, C and D are on 1 January
-    CHECK(on_new_year.size() == 4 && on_new_year[0]["file"]["path"] == "/x/a.md" && on_new_year[0]["file"]["relative"] == "../x/a.md");
-    CHECK(on_new_year[1]["file"]["name"] == "b.yaml" && on_new_year[2]["file"]["path"] == "/x/b.yaml" && on_new_year[0]["file"]["stem"] == "a");
-    CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["file"]["relative_directory"] == ".");
+    CHECK(on_new_year.size() == 4 && on_new_year[0]["_file"]["path"] == "/x/a.md" && on_new_year[0]["_file"]["relative"] == "../x/a.md");
+    CHECK(on_new_year[1]["_file"]["name"] == "b.yaml" && on_new_year[2]["_file"]["path"] == "/x/b.yaml" && on_new_year[0]["_file"]["stem"] == "a");
+    CHECK(bcal::find_backend("calendar").model(c, lang(), "/x")["days"][0]["entries"][0]["_file"]["relative_directory"] == ".");
     CHECK(make_entry("N", "", {{D("01.01"), "", std::nullopt, bcal::all_weekdays(), nlohmann::json::object()}}).file.empty());   // not from a file
     CHECK(bcal::generate(bcal::find_backend("files"), "{% for f in files %}{{ escape_sh(f.name) }};{% endfor %}", c, lang()) == "'a.md';'b.yaml';'it'\\''s here.md';'e.md';");
     {
@@ -218,8 +218,8 @@ int main() {
       bcal::YearCalendar t(2026);
       t.add_entry(e);
       const auto entry = bcal::find_backend("files").model(t, lang())["files"][0]["entries"][0];
-      CHECK(entry["title"] == "Feast" && entry["days"].size() == 1);
-      CHECK(entry["days"][0]["date"] == "2026-12-06" && entry["days"][0]["title"] == "Feast" && entry["days"][0]["data"]["note"] == "x");
+      CHECK(entry["title"] == "Feast" && entry["_days"].size() == 1);
+      CHECK(entry["_days"][0]["date"] == "2026-12-06" && entry["_days"][0]["title"] == "Feast" && entry["_days"][0]["data"]["note"] == "x");
     }
     // sort_by_date: by the first day of an entry in the year, the files without a day last
     bcal::YearCalendar by_date(2026);
@@ -411,8 +411,8 @@ int main() {
     const auto& first = ej["days"][0]["entries"];
     CHECK(first.size() == 2 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
     CHECK(first[1]["name"] == "Rules" && first[1]["type"] == "fasting" && first[0]["fields"].is_object());   // nothing is left out
-    CHECK(first[0]["summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["summary"] == "Nicholas");
-    CHECK(!first[0].contains("description") && first[0]["data"].is_object() && first[0]["file"]["extension"] == ".md");
+    CHECK(first[0]["_summary"] == "Nicholas: Feast, day" && ej["days"][1]["entries"][0]["_summary"] == "Nicholas");
+    CHECK(!first[0].contains("description") && first[0]["data"].is_object() && first[0]["_file"]["extension"] == ".md");
     const auto md = text_of("events", "events.md.inja", e);
     CHECK(md.find("# 2026\n\nPascha: 2026-04-12\n\n## January\n\n### 2026-01-07, Wednesday\n\n#### Nicholas: Feast, day\n\n"
                   "Bishop of *Myra*.\nMore.\n") == 0);                // the description is Markdown: not escaped

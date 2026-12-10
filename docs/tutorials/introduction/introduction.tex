@@ -221,7 +221,7 @@ days:
 %% for day in days
 ## {{ day.date }}, {{ day.weekday_name }}
 %% for e in day.entries
-- **{{ escape_markdown(e.summary) }}**
+- **{{ escape_markdown(e._summary) }}**
 %% endfor
 %% endfor
 \end{lstlisting}
@@ -236,13 +236,13 @@ days:
 \begin{lstlisting}
 all:       year, offset_days, pascha, ui.*, cfg
 events:    days[], months[]: day.date, day.weekday_name,
-           day.entries[] (e.name, e.title, e.summary,
-           e.fields, e.data, e.file)
+           day.entries[] (e.name, e.title, e._summary,
+           e.fields, e.data, e._file)
 calendar:  the same, plus all months with weeks[],
            and day.data: the merged data of a day
 files:     files[]: f.path, f.relative, f.stem,
-           f.extension, f.entries[] (title, days[])
-text:      read_file_content(e.file.path)
+           f.extension, f.entries[] (title, _days[])
+text:      read_file_content(e._file.path)
 \end{lstlisting}
   \code{cfg} is the project file; \code{vars} in it holds your own values.
   Details are in \code{docs/templates.md}.

@@ -1,5 +1,5 @@
 %% for d in days
 %% for e in d.entries
-[{{ e.name }}]({{ e.file.relative_directory }}/{{ e.file.stem }}.html)
+[{{ e.name }}]({{ e._file.relative_directory }}/{{ e._file.stem }}.html)
 %% endfor
 %% endfor

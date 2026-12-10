@@ -77,8 +77,8 @@ nlohmann::json entries_json(const CalendarDay& day, const FileMap& files) {
   nlohmann::json entries = nlohmann::json::array();
   for (const auto& ref : day.entries) {
     const auto& title = ref.day->title;
-    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"file", files.at(ref.entry)},
-                       {"summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
+    entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"_file", files.at(ref.entry)},
+                       {"_summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
                        {"data", ref.day->data}});
   }
   return entries;
@@ -178,7 +178,7 @@ class FilesBackend : public Backend {
         days.push_back({{"date", dates[day]}, {"title", item->title}, {"data", item->data}});
       }
       files[i]["entries"].push_back({{"name", entry.name}, {"type", entry.type}, {"lang", entry.lang}, {"fields", entry.fields},
-                                     {"title", entry.days.front().title}, {"days", std::move(days)}});
+                                     {"title", entry.days.front().title}, {"_days", std::move(days)}});
       if (const auto day = first_day.find(&entry); day != first_day.end()) first[i] = std::min(first[i], day->second);
     }
 

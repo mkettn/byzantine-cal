@@ -42,22 +42,23 @@ The data are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` (the texts of 
 [language](language.md): `ui.date` and so on), `days` (the days with entries, in order) and `months`
 (the months that have such a day, each with `number`, `name` and its `days`). A day has the list `entries`.
 Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
-[Configuration](configuration.md#the-project-file)). An entry has:
+[Configuration](configuration.md#the-project-file)). An entry has the following. What the program adds, and is
+not a field of the entry file, starts with an underscore (`_summary`, `_file`):
 
 | Name | Content |
 |---|---|
 | `name` | The name of the entry. |
 | `type` | The type of the entry, empty without one. |
 | `title` | The title of the item that is on the day, empty without one. |
-| `summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
+| `_summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
 | `data` | The annotations of the item, as a map. |
 | `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
-| `file` | The file that the entry was read from, see below. The text of a `.md` file is `read_file_content(e.file.path)`. |
+| `_file` | The file that the entry was read from, see below. The text of a `.md` file is `read_file_content(e._file.path)`. |
 
 ### The file of an entry
 
 The `file` of an entry is known to the template, to link to other documents, for example to the page
-that is made of the file: `[{{ e.name }}]({{ e.file.relative_directory }}/{{ e.file.stem }}.html)`. It is
+that is made of the file: `[{{ e.name }}]({{ e._file.relative_directory }}/{{ e._file.stem }}.html)`. It is
 the same in the calendar backend, and a file of the files backend has the same values:
 
 | Name | Content |
@@ -127,7 +128,7 @@ come last, and files with the same day keep the order of the entries. A file has
 | Name | Content |
 |---|---|
 | `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
-| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its `days` in the file) and `days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
+| `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its days in the file) and `_days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
 for any name. A name can start with `-`, so use `path` (it starts with `/`) or put `--` before it. This
@@ -193,12 +194,12 @@ program adds the following:
   functions above, which need text. Text stays as it is: `{{ escape_ics(dump(day.data.fasting)) }}`.
 - **`read_file_content(path)`** is the text of a file, read when the template runs, so the text of the entries
   is not kept in memory. For a `.md` file the header (the YAML between two lines of `---`) and the
-  blank lines around the text are left out, so it is the text of an entry: `{{ read_file_content(e.file.path) }}`,
-  `e.file` being the [file of an entry](#the-file-of-an-entry), or `f.path` for a file of the [files backend](#the-files-backend). Other files are read as they
+  blank lines around the text are left out, so it is the text of an entry: `{{ read_file_content(e._file.path) }}`,
+  `e._file` being the [file of an entry](#the-file-of-an-entry), or `f.path` for a file of the [files backend](#the-files-backend). Other files are read as they
   are. A file that cannot be read is an error (exit status 2).
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
-  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.summary), 75) }}`.
+  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e._summary), 75) }}`.
   The line ends stay the ones of the text, and `line_mode` changes them afterwards.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
@@ -218,7 +219,7 @@ An example that lists the entries of each day:
 ```
 %% for day in days
 %% for e in day.entries
-- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e.summary) }}
+- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e._summary) }}
 %% endfor
 %% endfor
 ```
