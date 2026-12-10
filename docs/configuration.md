@@ -33,7 +33,7 @@ outputs:               # what to generate
 | `language` | The language to use. `--lang=<language>` overrides it. |
 | `entries` | A list of files and directories with [entries](entries.md), in this order. |
 | `vars` | A map of free values for the templates, e.g. `base_url: https://example.org`. They are in `cfg.vars`, see [Templates](templates.md#the-project-file-cfg). |
-| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `filter` limits the entries of the output, see below. `postprocess` and `cleanup` process the file, see [Postprocessing](#postprocessing). `line_mode` (`preserve`, `crlf` or `lf`) changes the line ends of the text, see [Templates](templates.md#line-ends). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
+| `outputs` | A list of outputs. `backend` and `template` are required text, see [Templates](templates.md#backends-and-templates). `file` is the name of the output file in the output directory (`--output-dir`), the name of the template without `.inja` when it is left out. `filter` limits the entries of the output, see below. `postprocess` processes the file, see [Postprocessing](#postprocessing). `line_mode` (`preserve`, `crlf` or `lf`) changes the line ends of the text, see [Templates](templates.md#line-ends). `$year` and `$lang` in it are replaced by the year and the language of the run, and `$$` is a `$`. It must be a name inside the directory (no absolute name, no `..`), and may name a subdirectory, which is created. |
 
 `sort` (`entries`, the default, or `date`) is only for the `files` backend: `date` orders its files by the
 first day of the year that one of their entries is on, in the calendar of the run (with `--old` the dates
@@ -68,13 +68,13 @@ An output can have a command that processes its file, for example the script of 
 
 ```yaml
 outputs:
-  - {backend: files, template: pages.sh.inja, file: pages.sh, postprocess: 'sh {file}', cleanup: true}
+  - {backend: files, template: pages.sh.inja, file: pages.sh, postprocess: 'sh {file}'}
 ```
 
 `postprocess` is a shell command (`sh -c`) that runs in the project directory after the file is written. `{file}`
-in it is the path of the file, quoted for the shell: write it without quotes of your own. `cleanup: true` deletes the file after the command
-succeeded; it needs `postprocess`. The output of the command goes to the terminal, as it is. A command that fails makes the exit status 1, and
-the file stays. The commands run in the order of the outputs, each one right after its own file is written.
+in it is the path of the file, quoted for the shell: write it without quotes of your own. The output of the command goes to the terminal, as it
+is. A command that fails makes the exit status 1. The file stays: to get rid of the generated files, delete the output
+directory afterwards. The commands run in the order of the outputs, each one right after its own file is written.
 
 The commands run only with `--allow-run`: a project file can then run anything, so use it for projects
 you trust. Without it they are skipped with a warning, and the files are written as usual.

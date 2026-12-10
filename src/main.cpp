@@ -119,7 +119,6 @@ int main(int argc, char** argv) {
   struct Written {
     fs::path file;
     std::string text, postprocess;
-    bool cleanup;
   };
   std::vector<Written> files;  // what to write, and where
   try {
@@ -173,8 +172,7 @@ int main(int argc, char** argv) {
       context.sort_by_date = output.spec->sort == "date";
       const auto text =
           bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language, context);
-      files.push_back({directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode), output.spec->postprocess,
-                       output.spec->cleanup});
+      files.push_back({directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode), output.spec->postprocess});
     }
   } catch (const bcal::ConfigFileError& e) {
     spdlog::error("{}", e.what());
@@ -193,7 +191,7 @@ int main(int argc, char** argv) {
   // Any failure to write is an error, also one that only shows when closing the file. The command of an
   // output runs in the project directory, after its file is written.
   int status = 0;
-  for (const auto& [file, text, postprocess, cleanup] : files) {
+  for (const auto& [file, text, postprocess] : files) {
     std::error_code ec;
     if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
     std::ofstream out(file, std::ios::binary);
@@ -219,8 +217,6 @@ int main(int argc, char** argv) {
     if (result != 0) {
       spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
       if (status == 0) status = 1;
-    } else if (cleanup) {
-      fs::remove(file, ec);
     }
   }
   return status;
