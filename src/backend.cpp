@@ -78,14 +78,12 @@ nlohmann::json entries_json(const CalendarDay& day, const FileMap& files) {
   for (const auto& ref : day.entries) {
     const auto& title = ref.day->title;
     entries.push_back({{"name", ref.entry->name}, {"type", ref.entry->type}, {"fields", ref.entry->fields}, {"title", title}, {"_file", files.at(ref.entry)},
-                       {"_summary", title.empty() ? ref.entry->name : ref.entry->name + ": " + title},
                        {"data", ref.day->data}});
   }
   return entries;
 }
 
-// The days with entries. The summary of an entry is its name, and the title of the day after it if
-// there is one.
+// The days with entries.
 class EventsBackend : public Backend {
  public:
   std::string name() const override { return "events"; }
