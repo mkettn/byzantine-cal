@@ -36,10 +36,11 @@ int days_in_month(int month) {
 }
 
 // The shift to a weekday at t[i..]: "<wed" or ">wed", or nothing. An error text, empty if fine.
-std::string parse_shift(Day& r, const std::string& t, size_t i) {
+// `expected` names what else could be at i, for the error.
+std::string parse_shift(Day& r, const std::string& t, size_t i, const std::string& expected) {
   if (i >= t.size()) return {};
   if (t[i] != '<' && t[i] != '>')
-    return "unexpected \"" + t.substr(i) + "\" in \"" + t + "\" (expected < or >)";
+    return "unexpected '" + std::string(1, t[i]) + "' in \"" + t + "\" (expected " + expected + ")";
   const auto wd = parse_weekday(t.substr(i + 1));
   if (!wd) return "unknown weekday \"" + t.substr(i + 1) + "\" in \"" + t + "\" (use mon..sun)";
   (t[i] == '<' ? r.prev_weekday : r.next_weekday) = wd;
@@ -69,7 +70,7 @@ DayResult parse_solar(const std::string& text) {
   r.month = *m;
   r.no_offset = bang;
   const size_t shift_at = end == std::string::npos ? text.size() : end + (bang ? 1 : 0);
-  if (const auto error = parse_shift(r, text, shift_at); !error.empty()) return fail(error);
+  if (const auto error = parse_shift(r, text, shift_at, "< or >"); !error.empty()) return fail(error);
   return {r, {}};
 }
 
@@ -94,17 +95,8 @@ DayResult parse_pascha(const std::string& t) {
     r.offset_days = sign * n;
   }
 
-  if (i < t.size()) {
-    char c = t[i];
-    if (c != '<' && c != '>')
-      return fail("unexpected '" + std::string(1, c) + "' in \"" + t + "\" (expected d, w, < or >)" +
-                  (c == '!' ? "; ! is for fixed dates, Pascha is not shifted" : ""));
-    auto wd = parse_weekday(t.substr(i + 1));
-    if (!wd)
-      return fail("unknown weekday \"" + t.substr(i + 1) + "\" in \"" + t +
-                  "\" (use mon..sun)");
-    (c == '<' ? r.prev_weekday : r.next_weekday) = wd;
-  }
+  if (auto error = parse_shift(r, t, i, "d, w, < or >"); !error.empty())
+    return fail(error + (i < t.size() && t[i] == '!' ? "; ! is for fixed dates, Pascha is not shifted" : ""));
   return {r, {}};
 }
 
