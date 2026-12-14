@@ -168,6 +168,10 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
       const std::filesystem::path file = args.at(0)->get<std::string>();
       return entry_body(file, read_text(file, "file"));
     });
+    env.add_callback("read_file_content", 2, [](inja::Arguments& args) {   // with the headings moved by a number of levels
+      const std::filesystem::path file = args.at(0)->get<std::string>();
+      return shift_headings(entry_body(file, read_text(file, "file")), args.at(1)->get<int>());
+    });
     env.add_callback("escape_sh", 1, [](inja::Arguments& args) {
       return escape_sh(args.at(0)->get<std::string>());
     });

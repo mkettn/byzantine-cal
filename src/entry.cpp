@@ -193,6 +193,33 @@ std::string entry_body(const fs::path& file, const std::string& text) {
   fail(file, 1, "the header is not closed by a line of ---");
 }
 
+std::string shift_headings(const std::string& text, int levels) {
+  std::string out;
+  char fence_char = 0;       // of the code fence that is open, 0 outside
+  std::size_t fence_size = 0;
+  std::size_t at = 0;
+  while (at < text.size()) {
+    const auto end = std::min(text.find('\n', at), text.size() - 1);
+    std::string line = text.substr(at, end + 1 - at);
+    at = end + 1;
+    const auto start = line.find_first_not_of(' ');
+    if (start != std::string::npos && start <= 3) {
+      const char c = line[start];
+      const auto run = std::min(line.find_first_not_of(c, start), line.size()) - start;   // the characters in a row
+      if ((c == '`' || c == '~') && run >= 3) {
+        const bool bare = line.find_first_not_of(" \t\r\n", start + run) == std::string::npos;
+        if (!fence_char) fence_char = c, fence_size = run;
+        else if (c == fence_char && run >= fence_size && bare) fence_char = 0;   // a closing fence has no text after it
+      } else if (!fence_char && c == '#' && run <= 6 && (start + run == line.size() || std::string(" \t\r\n").find(line[start + run]) != std::string::npos)) {
+        const auto level = std::clamp(static_cast<int>(run) + levels, 1, 6);
+        line.replace(start, run, std::string(static_cast<std::size_t>(level), '#'));
+      }
+    }
+    out += line;
+  }
+  return out;
+}
+
 namespace {
 
 std::vector<Entry> load_markdown(const fs::path& file, const Languages& languages) {

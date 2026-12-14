@@ -44,6 +44,10 @@ bool matches(const Entry& entry, const EntryFilter& filter);
 // std::invalid_argument for a .md file whose header is not closed.
 std::string entry_body(const std::filesystem::path& file, const std::string& text);
 
+// The Markdown text with its `#` headings moved down by `levels` (up if negative), to level 1..6. Setext
+// headings (underlined) and the lines in a fenced code block are not headings of this kind.
+std::string shift_headings(const std::string& text, int levels);
+
 // The entries of a file: a .md file has one entry, a .yaml file one for each YAML document. With a
 // languages, the key `<field>.<language>` of the first one that has it replaces `<field>`.
 // Throws std::invalid_argument, with the line, for an invalid file and ConfigFileError if it
