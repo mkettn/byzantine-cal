@@ -26,6 +26,25 @@ static bool parse_int(const std::string& text, int& out) {
   return ec == std::errc() && ptr == text.data() + text.size();
 }
 
+// Runs a shell command in the project directory. `{file}` and `{dir}` are replaced by absolute paths, quoted
+// for the shell (`{file}` only if there is a file). 0 if it succeeded, else 1.
+static int run_command(std::string command, const std::filesystem::path& project, const std::filesystem::path& file,
+                       const std::filesystem::path& dir, const std::string& what) {
+  namespace fs = std::filesystem;
+  auto replace = [&](const std::string& placeholder, const fs::path& path) {
+    const auto quoted = bcal::escape_sh(fs::absolute(path).string());
+    for (auto at = command.find(placeholder); at != std::string::npos; at = command.find(placeholder, at + quoted.size()))
+      command.replace(at, placeholder.size(), quoted);
+  };
+  if (!file.empty()) replace("{file}", file);
+  replace("{dir}", dir);
+  spdlog::info("running {}", command);
+  const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
+  if (result == 0) return 0;
+  spdlog::error("the command for {} failed (status {})", what, WIFEXITED(result) ? WEXITSTATUS(result) : result);
+  return 1;
+}
+
 static const char USAGE[] = R"(byzantine-cal - check the entries of a project and generate the outputs of a year.
 
 The project file names the entries (saints, events, fasting rules) and the outputs to generate.
@@ -56,8 +75,8 @@ Options:
                 Language of month and weekday names and of the entries: the
                 name of a language file in a lang_dir of the project file,
                 e.g. de_DE. Overrides the language option. Needs --year.
-  --allow-run   Run the commands of the postprocess option of the outputs, after their
-                files are written. Without it they are skipped. Needs --year.
+  --allow-run   Run the postprocess commands of the outputs, after their files are written,
+                and of the project, after all. Without it they are skipped. Needs --year.
   -h --help     Show this help.
   --version     Show version.
 
@@ -121,9 +140,12 @@ int main(int argc, char** argv) {
     std::string text, postprocess;
   };
   std::vector<Written> files;  // what to write, and where
+  std::string project_postprocess;
+  fs::path directory;
   try {
     spdlog::debug("reading {}", project.string());
     const bcal::ByzantineCalConfig config(project);
+    project_postprocess = config.postprocess();
     if (config.entry_paths().empty()) spdlog::warn("{}: no entries", project.string());
 
     // The language, for the names of months and weekdays and to select the entries.
@@ -167,7 +189,7 @@ int main(int argc, char** argv) {
 
     const auto find_template = [&config](const std::string& n) { return config.find_template(n); };
     bcal::GenerateContext context{project.parent_path(), find_template, config.cfg()};
-    const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
+    directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
     for (const auto& output : outputs) {
       bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter, in the range
       if (range) calendar.limit_to(*range);
@@ -212,16 +234,12 @@ int main(int argc, char** argv) {
       spdlog::warn("not running the command for {}: use --allow-run", file.string());
       continue;
     }
-    std::string command = postprocess;
-    const auto quoted = bcal::escape_sh(fs::absolute(file).string());
-    for (auto at = command.find("{file}"); at != std::string::npos; at = command.find("{file}", at + quoted.size()))
-      command.replace(at, 6, quoted);
-    spdlog::info("running {}", command);
-    const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
-    if (result != 0) {
-      spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
-      if (status == 0) status = 1;
-    }
+    if (run_command(postprocess, project, file, file.parent_path(), file.string()) != 0 && status == 0) status = 1;
+  }
+  if (!project_postprocess.empty()) {   // once, after all outputs
+    if (status != 0) spdlog::warn("not running the postprocess command of the project: an output failed");
+    else if (!args["--allow-run"].asBool()) spdlog::warn("not running the postprocess command of the project: use --allow-run");
+    else if (run_command(project_postprocess, project, {}, directory, "the project") != 0) status = 1;
   }
   return status;
 }
