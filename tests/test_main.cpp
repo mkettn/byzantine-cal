@@ -799,6 +799,11 @@ int main() {
           nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
     const auto ne = load_one(sb.write("ne.md", "---\nname: N\ndays: [\"03.10!\", {\"05.10!..07.10\": T}]\n---\n"));
     CHECK(ne.days[0].day.no_offset && ne.days[1].day.no_offset && ne.days[1].end && !ne.days[1].end->no_offset);   // in an entry
+    {   // a key with ! is fixed and is the same key as without it
+      const auto fx = load_one(sb.write("fx.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, bar: b}}]\n---\n"));
+      CHECK(fx.days[0].data == nlohmann::json({{"foo", "a"}, {"bar", "b"}}) && fx.days[0].fixed.size() == 1 && fx.days[0].fixed.at("foo") == 3);
+      CHECK(throws<std::invalid_argument>([&] { load_one(sb.write("fy.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo: b}}]\n---\n")); }));
+    }
     {   // <field>.<language> in the header and in the annotations of a day
       const auto file = sb.write("tr.md",
           "---\nname: Nicholas\nname.de_DE: Nikolaus\nname.en_US: Nicholas (en)\ntype: saint\nrank: great\nrank.de_DE: hoch\nonly.de_DE: nur\nv.bar: 1\n"

@@ -137,6 +137,8 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
         // A key that ends with `!` is fixed: no other item replaces it (see the calendar backend).
         const bool fixed = key.size() > 1 && key.back() == '!';
         const auto name = fixed ? key.substr(0, key.size() - 1) : key;
+        if (entry_day.data.contains(name))
+          fail(file, line_of(at_key, base), "the annotation \"" + name + "\" is set twice (with and without !)");
         try {
           entry_day.data[name] = yaml_to_json(item);
           if (fixed) entry_day.fixed[name] = line_of(at_key, base);
