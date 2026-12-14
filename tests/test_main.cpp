@@ -357,6 +357,20 @@ int main() {
     CHECK(nativity["date"] == "2026-01-07" && nativity["date_basic"] == "20260107" && nativity["weekday"] == 3);
     CHECK(nativity["weekday_name"] == "Wednesday" && nativity["day"] == 7 && nativity["month"] == 1);
     CHECK(nativity["data"]["fasting"] == "no_oil" && nativity["entries"].size() == 2);   // the last item with a rule wins
+    {
+      // A key with `!` is not replaced by a later item; two fixed items are an error.
+      auto fixed = [&](const char* name, int line, const char* value, bool bang) {
+        bcal::EntryDay d{D("25.12"), "", std::nullopt, bcal::all_weekdays(), {{"k", value}}};
+        if (bang) d.fixed["k"] = line;
+        return make_entry(name, "", {d});
+      };
+      bcal::YearCalendar f(2026, 13);
+      f.add_entry(fixed("A", 3, "a", true));
+      f.add_entry(fixed("B", 0, "b", false));
+      CHECK(bcal::find_backend("calendar").model(f, lang())["months"][0]["days"][0]["data"]["k"] == "a");
+      f.add_entry(fixed("C", 7, "c", true));
+      CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("calendar").model(f, lang()); }));
+    }
     CHECK(j["months"][1]["days"].size() == 5 && j["months"][1]["days"][0]["date"] == "2026-02-23");   // Mon-Fri of Lent
     CHECK(j["months"][1]["days"][0]["data"]["fasting"] == "no_meat" && j["months"][1]["days"][0]["entries"][0]["name"] == "Rules");
     CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 12);   // 7 weeks of Lent, 7 Jan and 13 April; all months
@@ -785,6 +799,14 @@ int main() {
           nlohmann::json::parse(R"({"n":"1","b":"yes","l":["x",null],"m":{"k":"2.50"}})"));
     const auto ne = load_one(sb.write("ne.md", "---\nname: N\ndays: [\"03.10!\", {\"05.10!..07.10\": T}]\n---\n"));
     CHECK(ne.days[0].day.no_offset && ne.days[1].day.no_offset && ne.days[1].end && !ne.days[1].end->no_offset);   // in an entry
+    {   // a key with ! is fixed and is the same key as without it
+      const auto fx = load_one(sb.write("fx.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, bar: b}}]\n---\n"));
+      CHECK(fx.days[0].data == nlohmann::json({{"foo", "a"}, {"bar", "b"}}) && fx.days[0].fixed.size() == 1 && fx.days[0].fixed.at("foo") == 3);
+      const auto fl = sb.write("fl.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo.de_DE!: b, bar.de_DE!: c}}]\n---\n");
+      CHECK(bcal::load_entry_file(fl, "de_DE").at(0).days[0].data == nlohmann::json({{"foo", "b"}, {"bar", "c"}}));
+      CHECK(bcal::load_entry_file(fl).at(0).days[0].data["foo"] == "a");
+      CHECK(throws<std::invalid_argument>([&] { load_one(sb.write("fy.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo: b}}]\n---\n")); }));
+    }
     {   // <field>.<language> in the header and in the annotations of a day
       const auto file = sb.write("tr.md",
           "---\nname: Nicholas\nname.de_DE: Nikolaus\nname.en_US: Nicholas (en)\ntype: saint\nrank: great\nrank.de_DE: hoch\nonly.de_DE: nur\nv.bar: 1\n"

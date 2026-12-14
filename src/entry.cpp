@@ -44,11 +44,13 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std
   // The field of a key for the language, empty for any other key. The same in every language: days, lang, apply_to.
   auto field_of = [&](const YAML::Node& key) -> std::string {
     if (!language || !key.IsScalar()) return "";
-    const auto& text = key.Scalar();
+    auto text = key.Scalar();
+    const bool fixed = !text.empty() && text.back() == '!';   // only the last character counts: `foo.de_DE!` is `foo!` for de_DE
+    if (fixed) text.pop_back();
     const auto dot = text.rfind('.');
     if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
     const auto field = text.substr(0, dot);
-    return field == "days" || field == "lang" || field == "apply_to" ? "" : field;
+    return field == "days" || field == "lang" || field == "apply_to" || field.empty() || field.back() == '!' ? "" : field + (fixed ? "!" : "");
   };
   std::vector<Field> fields;
   for (const auto& kv : map)
@@ -134,8 +136,14 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
         fail(file, line_of(at_key, base), "the annotation \"" + key + "\" has no value" +
                  (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
       } else {
+        // A key that ends with `!` is fixed: no other item replaces it (see the calendar backend).
+        const bool fixed = key.size() > 1 && key.back() == '!';
+        const auto name = fixed ? key.substr(0, key.size() - 1) : key;
+        if (entry_day.data.contains(name))
+          fail(file, line_of(at_key, base), "the annotation \"" + name + "\" is set twice (with and without !)");
         try {
-          entry_day.data[key] = yaml_to_json(item);
+          entry_day.data[name] = yaml_to_json(item);
+          if (fixed) entry_day.fixed[name] = line_of(at_key, base);
         } catch (const YAML::Exception&) {  // a key that is not text, inside the value
           fail(file, line_of(item, base), "the annotation \"" + key + "\" has a name that is not text");
         }
