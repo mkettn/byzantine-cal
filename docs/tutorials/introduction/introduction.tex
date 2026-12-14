@@ -221,7 +221,7 @@ days:
 %% for day in days
 ## {{ day.date }}, {{ day.weekday_name }}
 %% for e in day.entries
-- **{{ escape_markdown(e.name) }}**: {{ escape_markdown(e.title) }}
+- **{{ e.name }}**: {{ e.title }}
 %% endfor
 %% endfor
 \end{lstlisting}
