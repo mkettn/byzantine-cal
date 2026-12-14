@@ -90,7 +90,7 @@ days:
   Where several items are on one day, a later item replaces an earlier value of the same key
   (`foo: baz` replaces `foo: bar`). A key with a `!` suffix is fixed: `foo!: bar` keeps `foo` at `bar`
   whatever other items say; templates see it as `foo`. In one item a key is either fixed or not, not
-  both. If two items on a day fix the same key,
+  both; with a language it is `foo!.de_DE` or `foo.de_DE!`. If two items on a day fix the same key,
   the calendar backend stops with an error that names both places.
 
 ## Languages

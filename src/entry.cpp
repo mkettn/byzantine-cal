@@ -44,11 +44,13 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std
   // The field of a key for the language, empty for any other key. The same in every language: days, lang, apply_to.
   auto field_of = [&](const YAML::Node& key) -> std::string {
     if (!language || !key.IsScalar()) return "";
-    const auto& text = key.Scalar();
+    auto text = key.Scalar();
+    const bool fixed = !text.empty() && text.back() == '!';   // `foo.de_DE!` is `foo!` for de_DE, like `foo!.de_DE`
+    if (fixed) text.pop_back();
     const auto dot = text.rfind('.');
     if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
     const auto field = text.substr(0, dot);
-    return field == "days" || field == "lang" || field == "apply_to" ? "" : field;
+    return field == "days" || field == "lang" || field == "apply_to" ? "" : field + (fixed ? "!" : "");
   };
   std::vector<Field> fields;
   for (const auto& kv : map)

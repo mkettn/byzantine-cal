@@ -802,6 +802,9 @@ int main() {
     {   // a key with ! is fixed and is the same key as without it
       const auto fx = load_one(sb.write("fx.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, bar: b}}]\n---\n"));
       CHECK(fx.days[0].data == nlohmann::json({{"foo", "a"}, {"bar", "b"}}) && fx.days[0].fixed.size() == 1 && fx.days[0].fixed.at("foo") == 3);
+      const auto fl = sb.write("fl.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo.de_DE!: b, bar!.de_DE: c}}]\n---\n");
+      CHECK(bcal::load_entry_file(fl, "de_DE").at(0).days[0].data == nlohmann::json({{"foo", "b"}, {"bar", "c"}}));
+      CHECK(bcal::load_entry_file(fl).at(0).days[0].data["foo"] == "a");
       CHECK(throws<std::invalid_argument>([&] { load_one(sb.write("fy.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo: b}}]\n---\n")); }));
     }
     {   // <field>.<language> in the header and in the annotations of a day
