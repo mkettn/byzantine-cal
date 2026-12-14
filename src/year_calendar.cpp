@@ -35,14 +35,16 @@ YearCalendar::YearCalendar(int year, int offset_days)
 
 std::optional<sys_days> YearCalendar::resolve(const Day& d,
                                               int solar_year) const {
+  sys_days r;
   if (is_solar(d)) {
     year_month_day ymd{std::chrono::year{solar_year},
                        std::chrono::month(static_cast<unsigned>(d.month)),
                        std::chrono::day(static_cast<unsigned>(d.day))};
     if (!ymd.ok()) return std::nullopt;
-    return sys_days{ymd} + days{d.no_offset ? 0 : offset_days_};
+    r = sys_days{ymd} + days{d.no_offset ? 0 : offset_days_};
+  } else {
+    r = sys_days{pascha_} + days{d.offset_days};
   }
-  sys_days r = sys_days{pascha_} + days{d.offset_days};
   if (d.next_weekday) {
     while (weekday_index(r) != *d.next_weekday) r += days{1};
   } else if (d.prev_weekday) {

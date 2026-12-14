@@ -35,12 +35,22 @@ int days_in_month(int month) {
   return d[static_cast<size_t>(month - 1)];  // Feb: 29 (valid in leap years)
 }
 
+// The shift to a weekday at t[i..]: "<wed" or ">wed", or nothing. An error text, empty if fine.
+std::string parse_shift(Day& r, const std::string& t, size_t i) {
+  if (i >= t.size()) return {};
+  if (t[i] != '<' && t[i] != '>')
+    return "unexpected \"" + t.substr(i) + "\" in \"" + t + "\" (expected < or >)";
+  const auto wd = parse_weekday(t.substr(i + 1));
+  if (!wd) return "unknown weekday \"" + t.substr(i + 1) + "\" in \"" + t + "\" (use mon..sun)";
+  (t[i] == '<' ? r.prev_weekday : r.next_weekday) = wd;
+  return {};
+}
+
 DayResult parse_solar(const std::string& text) {
-  // "DD.MM!": the '!' marks a date that is not shifted by the offset.
-  const auto bang = text.find('!');
-  const std::string t = text.substr(0, bang);
-  if (bang != std::string::npos && bang + 1 < text.size())
-    return fail("unexpected \"" + text.substr(bang + 1) + "\" after '!' in \"" + text + "\"");
+  // "DD.MM", "DD.MM!" (not shifted by the offset), each with an optional "<wed" or ">wed" after it.
+  const auto end = text.find_first_of("!<>");
+  const std::string t = text.substr(0, end);
+  const bool bang = end != std::string::npos && text[end] == '!';
   auto dot = t.find('.');
   if (dot == std::string::npos || t.find('.', dot + 1) != std::string::npos)
     return fail("expected DD.MM (e.g. \"25.12\"), got \"" + t + "\"");
@@ -57,7 +67,9 @@ DayResult parse_solar(const std::string& text) {
   r.kind = Day::Kind::Solar;
   r.day = *d;
   r.month = *m;
-  r.no_offset = bang != std::string::npos;
+  r.no_offset = bang;
+  if (const auto error = parse_shift(r, text, end == std::string::npos ? text.size() : end + bang); !error.empty())
+    return fail(error);
   return {r, {}};
 }
 

@@ -12,13 +12,15 @@ relative to Orthodox Pascha.
 |---|---|
 | `25.12`, `6.1`, `06.01` | A fixed date. The leading zero is optional. `29.02` is accepted. |
 | `03.10!` | A fixed date that is not shifted by the offset of `--old`: it stays on 3 October. |
+| `03.10!>wed`, `03.10<wed` | A fixed date moved to the next (`>`) or previous (`<`) weekday, or kept if it is one. The offset of `--old` is added first, unless there is a `!`. |
 | `p` | Pascha. |
 | `p+39`, `p+39d`, `p-7d` | Days after or before Pascha. `d` is the default unit. |
 | `p-7w`, `p+1w` | Weeks after or before Pascha. |
 | `p-7w<wed` | The result moved back to the previous Wednesday (or kept, if it is one). |
 | `p+1w>sun` | The result moved forward to the next Sunday (or kept, if it is one). |
 
-The `!` is for fixed dates only: Pascha-relative dates are not shifted anyway.
+The `!` is for fixed dates only: Pascha-relative dates are not shifted anyway. It comes before the
+weekday shift: `03.10!>wed`.
 
 Weekdays are `mon`, `tue`, `wed`, `thu`, `fri`, `sat` and `sun`.
 
