@@ -1,0 +1,5 @@
+template_dir: [tpl]
+lang_dir: [../../lang]
+language: en_US
+entries: [entries]
+outputs: [{backend: files, template: files.sh.inja, file: run.sh, postprocess: 'exit 3'}]
