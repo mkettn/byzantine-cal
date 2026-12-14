@@ -5,22 +5,26 @@ written, and how a year is generated from them.
 
 ## Dates
 
-Dates are written **day first, then month, separated by a dot**. A date is either fixed or
-relative to Orthodox Pascha.
+Dates are written **day first, then month, separated by a dot**. A date is a fixed date or
+relative to Orthodox Pascha, and has the same parts either way:
 
-| Syntax | Meaning |
+```
+(DD.MM | p)  [!]  [+N | -N | +Nd | -Nd | +Nw | -Nw]  [<weekday | >weekday]
+```
+
+| Part | Meaning |
 |---|---|
 | `25.12`, `6.1`, `06.01` | A fixed date. The leading zero is optional. `29.02` is accepted. |
-| `03.10!` | A fixed date that is not shifted by the offset of `--old`: it stays on 3 October. |
-| `03.10!>wed`, `03.10<wed` | A fixed date moved to the next (`>`) or previous (`<`) weekday, or kept if it is one. The offset of `--old` is added first, unless there is a `!`. |
 | `p` | Pascha. |
-| `p+39`, `p+39d`, `p-7d` | Days after or before Pascha. `d` is the default unit. |
-| `p-7w`, `p+1w` | Weeks after or before Pascha. |
-| `p-7w<wed` | The result moved back to the previous Wednesday (or kept, if it is one). |
-| `p+1w>sun` | The result moved forward to the next Sunday (or kept, if it is one). |
+| `!` | The date is not shifted by the offset of `--old`: `03.10!` stays on 3 October. Pascha is not shifted anyway, so `p!` is accepted, and an info message says that the `!` has no effect. |
+| `+39`, `+39d`, `-7d` | Days after or before the date. `d` is the default unit. |
+| `+1w`, `-7w` | Weeks after or before the date. |
+| `<wed` | The result moved back to the previous Wednesday (or kept, if it is one). |
+| `>sun` | The result moved forward to the next Sunday (or kept, if it is one). |
 
-The `!` is for fixed dates. Pascha-relative dates are not shifted anyway, so `p+3!` is accepted but the `!` has no effect, and an info message says so. It comes before the
-weekday shift: `03.10!>wed`.
+The order of the parts is fixed and each one is optional: the `!` belongs to the date, so it comes
+first. The date is shifted by the offset of `--old` (unless it has a `!`), then by the days or weeks, and
+last to the weekday. Examples: `03.10!>wed`, `03.10+1w>sun`, `p-7w<wed`, `p+39`.
 
 Weekdays are `mon`, `tue`, `wed`, `thu`, `fri`, `sat` and `sun`.
 
