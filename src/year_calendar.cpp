@@ -1,6 +1,7 @@
 #include "year_calendar.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <stdexcept>
 
 #include "pascha.h"
@@ -101,7 +102,9 @@ void YearCalendar::place(const Day& start, const Day& end, const Weekdays& weekd
   // Dates of the previous or the next year can be shifted into this year.
   const bool crosses =
       end.month < start.month || (end.month == start.month && end.day < start.day);
-  for (int y = year_ - 1; y <= year_ + 1; ++y) {
+  // The offsets of the ends move a date into this year from further away.
+  const int span = 1 + std::max(std::abs(start.offset_days), std::abs(end.offset_days)) / 365;
+  for (int y = year_ - span; y <= year_ + span; ++y) {
     auto s = resolve(start, y);
     auto e = resolve(end, crosses ? y + 1 : y);
     if (s && e) apply(*s, *e, weekdays, set);

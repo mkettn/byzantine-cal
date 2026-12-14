@@ -65,18 +65,21 @@ std::optional<int> parse_weekday(const std::string& name) {
 DayResult parse_day(const std::string& text) {
   std::smatch m;
   if (!std::regex_match(text, m, date_syntax()))
-    return fail("\"" + text + "\" is not a date: use DD.MM or p, then an optional !, an offset such as +3, -7w "
-                "and a shift such as <wed or >sun");
+    return fail("\"" + text + "\" is not a date: use DD.MM or p, then an optional !, an offset such as +3 or -7w "
+                "and a shift such as <wed or >sun" +
+                (text.find('!') != std::string::npos ? " (the ! comes right after the date: p!+3)" : ""));
   Day r;
   r.kind = m[3].matched ? Day::Kind::Pascha : Day::Kind::Solar;
   r.no_offset = m[4].matched && r.kind == Day::Kind::Solar;
-  if (m[4].matched && !r.no_offset) spdlog::info("the ! in \"{}\" has no effect: Pascha dates are not shifted by the offset", text);
+  if (m[4].matched && !r.no_offset)
+    spdlog::info("the ! in \"{}\" has no effect: Pascha dates are not shifted by the offset", text);
   if (r.kind == Day::Kind::Solar) {
     r.day = std::stoi(m[1]);
     r.month = std::stoi(m[2]);
     if (r.month < 1 || r.month > 12) return fail("month must be 1-12 in \"" + text + "\"");
     if (r.day < 1 || r.day > days_in_month(r.month))
-      return fail("day " + std::to_string(r.day) + " does not exist in month " + std::to_string(r.month) + " (\"" + text + "\")");
+      return fail("day " + std::to_string(r.day) + " does not exist in month " + std::to_string(r.month) + " (\"" +
+                  text + "\")");
   }
   if (m[5].matched) r.offset_days = (m[5] == "-" ? -1 : 1) * std::stoi(m[6]) * (lower(m[7]) == "w" ? 7 : 1);
   if (m[8].matched) {

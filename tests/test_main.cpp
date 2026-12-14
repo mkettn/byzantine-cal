@@ -95,6 +95,8 @@ int main() {
   for (auto s : {"03.10>wed", "03.10!<wed", "3.10!>sun"}) CHECK(day_ok(s));
   CHECK(D("03.10+1w>sun").offset_days == 7 && D("03.10+1w>sun").next_weekday == 6 && D("03.10!-2d").offset_days == -2 && D("03.10!-2d").no_offset);
   CHECK(D("03.10!>wed").no_offset && D("03.10!>wed").next_weekday == 2 && D("03.10<mon").prev_weekday == 0 && !D("03.10<mon").no_offset);
+  for (auto s : {"P+1W", "03.10+1W>SUN", "03.10+0"}) CHECK(day_ok(s));
+  CHECK(!day_ok("p+00001") && !day_ok("p+12345") && bcal::parse_day("p+3!").error.find("p!+3") != std::string::npos);
   for (auto s : {"03.10>", "03.10!>xyz", "03.10>wed!", "03.10<wed>fri"}) CHECK(!day_ok(s));
   // --- a date or a range of dates
   {
@@ -178,6 +180,9 @@ int main() {
       bcal::YearCalendar of(2026, 13);   // an offset of days, then the shift: 3 Oct + 7 days is a Saturday, the next Sunday is 11 Oct
       of.add_entry(make_entry("Off", "", {{D("03.10!+1w>sun"), "", std::nullopt, bcal::all_weekdays(), {}}}));
       CHECK(of.at(10, 11).entries.size() == 1 && of.at(10, 10).entries.empty());
+      bcal::YearCalendar far(2026, 0);   // 1 Jan 2024 + 770 days: a date from two years back
+      far.add_entry(make_entry("Far", "", {{D("01.01+110w"), "", std::nullopt, bcal::all_weekdays(), {}}}));
+      CHECK(far.at(2, 9).entries.size() == 1);
       // ranges, a shift into the next year, and 29.02 in a year without it
       bcal::YearCalendar rg(2026, 0);
       rg.add_entry(make_entry("R", "", {{D("03.10>wed"), "", D("09.10"), bcal::all_weekdays(), {}},
