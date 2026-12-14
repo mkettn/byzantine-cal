@@ -128,13 +128,19 @@ int main(int argc, char** argv) {
 
     // The language, for the names of months and weekdays and to select the entries.
     std::optional<std::string> name;
+    const auto find = [&](const std::string& l) { return config.find_language_file(l); };
+    std::optional<bcal::Language> language;
+    bcal::Languages languages;   // with the fallbacks, to select the texts of the entries
     if (generate) {
       name = args["--lang"] ? std::optional<std::string>(args["--lang"].asString()) : config.language();
       if (!name)
         throw bcal::ConfigError(project.string() + ": no language: set language: in the project file or use --lang");
       spdlog::debug("language {}", *name);
+      language.emplace(find(*name), find);
+      languages.push_back(*name);
+      languages.insert(languages.end(), language->fallbacks().begin(), language->fallbacks().end());
     }
-    const auto entries = bcal::load_entry_paths(config.entry_paths(), name);
+    const auto entries = bcal::load_entry_paths(config.entry_paths(), languages);
     spdlog::info("{}: OK ({} entries)", project.string(), entries.size());
 
     // The outputs: the backend and the template are known, and no two are written to the same file.
@@ -159,8 +165,6 @@ int main(int argc, char** argv) {
     if (!generate) return 0;
     if (outputs.empty()) throw bcal::ConfigError(project.string() + ": no outputs to generate");
 
-    const auto find = [&](const std::string& l) { return config.find_language_file(l); };
-    const bcal::Language language(find(*name), find);
     const auto find_template = [&config](const std::string& n) { return config.find_template(n); };
     bcal::GenerateContext context{project.parent_path(), find_template, config.cfg()};
     const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
@@ -171,7 +175,7 @@ int main(int argc, char** argv) {
         if (bcal::matches(entry, output.spec->filter)) calendar.add_entry(entry);
       context.sort_by_date = output.spec->sort == "date";
       const auto text =
-          bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, language, context);
+          bcal::generate(*output.backend, bcal::read_template(output.template_path), calendar, *language, context);
       files.push_back({directory / output.file, bcal::apply_line_mode(text, output.spec->line_mode), output.spec->postprocess});
     }
   } catch (const bcal::ConfigFileError& e) {

@@ -116,14 +116,17 @@ value of the language of the run.
 The rule is simple: a key that ends with a dot and the language of the run (a name without a dot)
 replaces the field before the dot. Any other key is a field as it is, so `name.en_US` is a field of its own in a run for
 `de_DE`, and without a language (checking) nothing is replaced. A template reaches such a field with
-`e.fields["name.en_US"]`, and the shipped fasting templates do not see `fasting.de_DE` in another run. The language is compared exactly
-(`de_AT` does not use `name.de_DE`), and there are no fallbacks. Only the keys of the header and the
+`e.fields["name.en_US"]`, and the shipped fasting templates do not see `fasting.de_DE` in another run. The languages are compared exactly, and a run has a chain of them: its own language, then the
+`fallback:` of its [language file](language.md#fallbacks), then the fallback of that one, and so on. For
+each field the nearest language that has a key for it wins, so with `--lang=de_AT` (which falls back to
+`de_DE`) `name.de_AT` is used if there is one, else `name.de_DE`, else `name`. Only the keys of the header and the
 annotations of a day are looked at, not the keys inside a value. An annotation that is only a text
 (`"06.12": Feast day`) is the title, and has no translation: use `{title: ..., title.de_DE: ...}`.
 `name` is required and is the text for the languages without one.
 
 The text after the header of a `.md` entry is the same for every language. `lang` still selects an
-entry that exists in one language only.
+entry that exists in one language only. It is compared with the language of the run itself, not
+with its fallbacks.
 
 An invalid file is an error with the file and line, like an invalid project file, also if its
 entries are ignored because of their `lang`. The text of another language is only checked when that

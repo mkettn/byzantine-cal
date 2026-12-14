@@ -1,0 +1,5 @@
+%% for d in days
+%% for e in d.entries
+{{ e.name }}: {{ e.title }}
+%% endfor
+%% endfor

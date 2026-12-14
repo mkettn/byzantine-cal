@@ -29,6 +29,9 @@ struct Entry {
   std::filesystem::path file;
 };
 
+// The languages of a run: its own first, then its fallbacks. Only the first selects entries by lang:. Empty if there is none (checking only).
+using Languages = std::vector<std::string>;
+
 // Field name -> the values that are accepted.
 using EntryFilter = std::map<std::string, std::vector<std::string>>;
 
@@ -42,21 +45,21 @@ bool matches(const Entry& entry, const EntryFilter& filter);
 std::string entry_body(const std::filesystem::path& file, const std::string& text);
 
 // The entries of a file: a .md file has one entry, a .yaml file one for each YAML document. With a
-// language, the key `<field>.<language>` replaces `<field>`.
+// languages, the key `<field>.<language>` of the first one that has it replaces `<field>`.
 // Throws std::invalid_argument, with the line, for an invalid file and ConfigFileError if it
 // cannot be read.
 std::vector<Entry> load_entry_file(const std::filesystem::path& file,
-                                   const std::optional<std::string>& language = std::nullopt);
+                                   const Languages& languages = {});
 
 // The entries of files and directories (see load_entries), in the order of the list. A file is
 // read as load_entry_file does, and the entries of another language are left out as well.
 std::vector<Entry> load_entry_paths(const std::vector<std::filesystem::path>& paths,
-                                    const std::optional<std::string>& language = std::nullopt);
+                                    const Languages& languages = {});
 
 // The entries of all *.md and *.yaml files of the directory, sorted by file name.
-// ConfigFileError if it cannot be read. With a language, the entries with another lang: are
-// left out.
+// ConfigFileError if it cannot be read. With languages, the entries whose lang: is not the first one
+// are left out.
 std::vector<Entry> load_entries(const std::filesystem::path& dir,
-                                const std::optional<std::string>& language = std::nullopt);
+                                const Languages& languages = {});
 
 }  // namespace bcal

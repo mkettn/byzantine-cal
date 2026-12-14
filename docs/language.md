@@ -61,6 +61,8 @@ has `fallback: en_US`.
 
 - **Every file is read only once.** If a fallback refers to a file that was read already, a circular
   reference, that is logged as a warning and ignored.
+- **The texts of the entries use the same chain.** With `--lang=de_AT` an entry's `name.de_AT`, then
+  `name.de_DE`, then `name.en_US` is used, else `name` (see [Entries](entries.md#languages)).
 - **A missing fallback file is an error.**
 - **The months and the weekdays must be there at the end** of the chain. The `ui` texts the template
   needs have to be there as well, or the template fails with a "variable not found" error.

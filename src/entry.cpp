@@ -40,38 +40,42 @@ struct Field {
   std::string name;
   YAML::Node key, value;
 };
-std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std::string>& language) {
-  // The field of a key for the language, empty for any other key. The same in every language: days, lang, apply_to.
-  auto field_of = [&](const YAML::Node& key) -> std::string {
-    if (!language || !key.IsScalar()) return "";
+std::vector<Field> resolve_fields(const YAML::Node& map, const Languages& languages) {
+  // The field of a key for a language, empty for any other key. The same in every language: days, lang, apply_to.
+  auto field_of = [&](const YAML::Node& key, const std::string& language) -> std::string {
+    if (!key.IsScalar()) return "";
     auto text = key.Scalar();
     const bool fixed = !text.empty() && text.back() == '!';   // only the last character counts: `foo.de_DE!` is `foo!` for de_DE
     if (fixed) text.pop_back();
     const auto dot = text.rfind('.');
-    if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
+    if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, language) != 0) return "";
     const auto field = text.substr(0, dot);
     return field == "days" || field == "lang" || field == "apply_to" || field.empty() || field.back() == '!' ? "" : field + (fixed ? "!" : "");
   };
   std::vector<Field> fields;
-  for (const auto& kv : map)
-    if (field_of(kv.first).empty()) fields.push_back({kv.first.IsScalar() ? kv.first.Scalar() : "", kv.first, kv.second});
   for (const auto& kv : map) {
-    const auto name = field_of(kv.first);
-    if (name.empty()) continue;
-    const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == name; });
-    if (same != fields.end()) same->key = kv.first, same->value = kv.second;
-    else fields.push_back({name, kv.first, kv.second});
+    const bool translation = std::any_of(languages.begin(), languages.end(), [&](const auto& l) { return !field_of(kv.first, l).empty(); });
+    if (!translation) fields.push_back({kv.first.IsScalar() ? kv.first.Scalar() : "", kv.first, kv.second});
+  }
+  for (auto language = languages.rbegin(); language != languages.rend(); ++language) {   // the nearest language last
+    for (const auto& kv : map) {
+      const auto name = field_of(kv.first, *language);
+      if (name.empty()) continue;
+      const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == name; });
+      if (same != fields.end()) same->key = kv.first, same->value = kv.second;
+      else fields.push_back({name, kv.first, kv.second});
+    }
   }
   return fields;
 }
 
-Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const std::optional<std::string>& language) {
+Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const Languages& languages) {
   if (!root.IsMap()) fail(file, line_of(root, base), "an entry must be a map with name and days");
 
   Entry entry;
   entry.file = file;
 
-  const auto fields = resolve_fields(root, language);
+  const auto fields = resolve_fields(root, languages);
   auto get = [&](const std::string& key) {
     for (const auto& f : fields)
       if (f.name == key) return f.value;
@@ -123,7 +127,7 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
       entry_day.title = title(value);
       return;
     }
-    for (const auto& [key, at_key, item] : resolve_fields(value, language)) {
+    for (const auto& [key, at_key, item] : resolve_fields(value, languages)) {
       if (!at_key.IsScalar()) fail(file, line_of(at_key, base), "annotation names must be text");
       if (key == "title") {
         entry_day.title = title(item);
@@ -190,7 +194,7 @@ std::string entry_body(const fs::path& file, const std::string& text) {
 
 namespace {
 
-std::vector<Entry> load_markdown(const fs::path& file, const std::optional<std::string>& language) {
+std::vector<Entry> load_markdown(const fs::path& file, const Languages& languages) {
   std::ifstream in;
   std::error_code ec;
   if (fs::is_regular_file(file, ec)) in.open(file);
@@ -217,11 +221,11 @@ std::vector<Entry> load_markdown(const fs::path& file, const std::optional<std::
   } catch (const YAML::Exception& e) {
     fail(file, e.mark.is_null() ? 1 : e.mark.line + 2, "YAML syntax error: " + e.msg);
   }
-  Entry entry = parse_entry(file, root, 2, language);
+  Entry entry = parse_entry(file, root, 2, languages);
   return {entry};
 }
 
-std::vector<Entry> load_yaml(const fs::path& file, const std::optional<std::string>& language) {
+std::vector<Entry> load_yaml(const fs::path& file, const Languages& languages) {
   std::vector<YAML::Node> documents;
   std::error_code ec;
   try {
@@ -234,17 +238,17 @@ std::vector<Entry> load_yaml(const fs::path& file, const std::optional<std::stri
   }
   std::vector<Entry> entries;
   for (const auto& document : documents)
-    if (!document.IsNull()) entries.push_back(parse_entry(file, document, 1, language));  // empty: a trailing ---
+    if (!document.IsNull()) entries.push_back(parse_entry(file, document, 1, languages));  // empty: a trailing ---
   return entries;
 }
 
 }  // namespace
 
-std::vector<Entry> load_entry_file(const fs::path& file, const std::optional<std::string>& language) {
-  if (file.extension() == ".yaml") return load_yaml(file, language);
+std::vector<Entry> load_entry_file(const fs::path& file, const Languages& languages) {
+  if (file.extension() == ".yaml") return load_yaml(file, languages);
   std::error_code ec;
   if (file.extension() != ".md" && fs::is_regular_file(file, ec)) fail(file, 1, "an entry file must be a .md or a .yaml file");
-  return load_markdown(file, language);
+  return load_markdown(file, languages);
 }
 
 bool matches(const Entry& entry, const EntryFilter& filter) {
@@ -260,7 +264,7 @@ bool matches(const Entry& entry, const EntryFilter& filter) {
   return true;
 }
 
-std::vector<Entry> load_entries(const fs::path& dir, const std::optional<std::string>& language) {
+std::vector<Entry> load_entries(const fs::path& dir, const Languages& languages) {
   std::error_code ec;
   if (!fs::is_directory(dir, ec)) throw ConfigFileError("cannot read directory " + dir.string());
   std::vector<fs::path> files;
@@ -270,19 +274,19 @@ std::vector<Entry> load_entries(const fs::path& dir, const std::optional<std::st
   }
   if (ec) throw ConfigFileError("cannot read directory " + dir.string());
   std::sort(files.begin(), files.end());
-  return load_entry_paths(files, language);
+  return load_entry_paths(files, languages);
 }
 
-std::vector<Entry> load_entry_paths(const std::vector<fs::path>& paths, const std::optional<std::string>& language) {
+std::vector<Entry> load_entry_paths(const std::vector<fs::path>& paths, const Languages& languages) {
   std::vector<Entry> entries;
   std::error_code ec;
   for (const auto& path : paths) {
     if (fs::is_directory(path, ec)) {
-      for (auto& entry : load_entries(path, language)) entries.push_back(std::move(entry));
+      for (auto& entry : load_entries(path, languages)) entries.push_back(std::move(entry));
       continue;
     }
-    for (auto& entry : load_entry_file(path, language))  // also an entry of another language has to be valid
-      if (!language || entry.lang.empty() || entry.lang == *language) entries.push_back(std::move(entry));
+    for (auto& entry : load_entry_file(path, languages))  // also an entry of another language has to be valid
+      if (languages.empty() || entry.lang.empty() || entry.lang == languages.front()) entries.push_back(std::move(entry));
   }
   return entries;
 }
