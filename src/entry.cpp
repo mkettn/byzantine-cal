@@ -134,8 +134,12 @@ Entry parse_entry(const fs::path& file, const YAML::Node& root, int base, const 
         fail(file, line_of(at_key, base), "the annotation \"" + key + "\" has no value" +
                  (parse_weekday(key) ? " (a list of weekdays needs quotes: apply_to: \"mon,sun\")" : ""));
       } else {
+        // A key that ends with `!` is fixed: no other item replaces it (see the calendar backend).
+        const bool fixed = key.size() > 1 && key.back() == '!';
+        const auto name = fixed ? key.substr(0, key.size() - 1) : key;
         try {
-          entry_day.data[key] = yaml_to_json(item);
+          entry_day.data[name] = yaml_to_json(item);
+          if (fixed) entry_day.fixed[name] = line_of(at_key, base);
         } catch (const YAML::Exception&) {  // a key that is not text, inside the value
           fail(file, line_of(item, base), "the annotation \"" + key + "\" has a name that is not text");
         }

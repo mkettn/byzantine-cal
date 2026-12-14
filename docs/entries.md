@@ -87,6 +87,10 @@ days:
 - **Anything else** (`note`, ...) is data, and is kept as JSON in `EntryDay::data`:
   maps and lists stay maps and lists, and every other value is text (`1` is `"1"`). It is not checked
   here; what it means is for the output that uses it. An annotation needs a value.
+  Where several items are on one day, a later item replaces an earlier value of the same key
+  (`foo: baz` replaces `foo: bar`). A key with a `!` suffix is fixed: `foo!: bar` keeps `foo` at `bar`
+  whatever other items say, and the value is used as `foo`. If two items on a day fix the same key,
+  the program stops with an error that names both places.
 
 ## Languages
 

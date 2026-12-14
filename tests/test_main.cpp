@@ -357,6 +357,20 @@ int main() {
     CHECK(nativity["date"] == "2026-01-07" && nativity["date_basic"] == "20260107" && nativity["weekday"] == 3);
     CHECK(nativity["weekday_name"] == "Wednesday" && nativity["day"] == 7 && nativity["month"] == 1);
     CHECK(nativity["data"]["fasting"] == "no_oil" && nativity["entries"].size() == 2);   // the last item with a rule wins
+    {
+      // A key with `!` is not replaced by a later item; two fixed items are an error.
+      auto fixed = [&](const char* name, int line, const char* value, bool bang) {
+        bcal::EntryDay d{D("25.12"), "", std::nullopt, bcal::all_weekdays(), {{"k", value}}};
+        if (bang) d.fixed["k"] = line;
+        return make_entry(name, "", {d});
+      };
+      bcal::YearCalendar f(2026, 13);
+      f.add_entry(fixed("A", 3, "a", true));
+      f.add_entry(fixed("B", 0, "b", false));
+      CHECK(bcal::find_backend("calendar").model(f, lang())["months"][0]["days"][0]["data"]["k"] == "a");
+      f.add_entry(fixed("C", 7, "c", true));
+      CHECK(throws<bcal::ConfigError>([&] { bcal::find_backend("calendar").model(f, lang()); }));
+    }
     CHECK(j["months"][1]["days"].size() == 5 && j["months"][1]["days"][0]["date"] == "2026-02-23");   // Mon-Fri of Lent
     CHECK(j["months"][1]["days"][0]["data"]["fasting"] == "no_meat" && j["months"][1]["days"][0]["entries"][0]["name"] == "Rules");
     CHECK(j["days"].size() == 7 * 5 + 2 && j["months"].size() == 12);   // 7 weeks of Lent, 7 Jan and 13 April; all months

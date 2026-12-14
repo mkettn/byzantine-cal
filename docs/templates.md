@@ -89,7 +89,7 @@ A day has:
 | Name | Content |
 |---|---|
 | `entries` | The list of the events backend, empty if nothing is on the day. |
-| `data` | The annotations of all items on the day in one map. A later item replaces the value of a key as a whole. Values keep their type: a list stays a list. |
+| `data` | The annotations of all items on the day in one map. A later item replaces the value of a key as a whole. A key that an item fixed with `!` is not replaced (see [Entries](entries.md)). Values keep their type: a list stays a list. |
 
 Every entry of the calendar counts: use the `filter` of the output to select entries (see
 [Configuration](configuration.md#the-project-file)). It matches the fields of the header of an entry,

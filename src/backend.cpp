@@ -98,6 +98,26 @@ class EventsBackend : public Backend {
   }
 };
 
+// The data of a day: the later item replaces a key, except for a key that an item fixed with a `!` suffix.
+// ConfigError if two items fix the same key.
+void merge_data(nlohmann::json& data, const CalendarDay& day) {
+  std::map<std::string, std::pair<const Entry*, int>> fixed;   // key -> where it was fixed first
+  for (const auto& ref : day.entries) {
+    for (const auto& [key, value] : ref.day->data.items()) {
+      const auto at = ref.day->fixed.find(key);
+      if (at != ref.day->fixed.end()) {
+        const auto [first, added] = fixed.try_emplace(key, ref.entry, at->second);
+        if (!added)
+          throw ConfigError(ref.entry->file.string() + ":" + std::to_string(at->second) + ": \"" + key + "!\" is already fixed at " +
+                            first->second.first->file.string() + ":" + std::to_string(first->second.second));
+      } else if (fixed.count(key)) {
+        continue;
+      }
+      data[key] = value;
+    }
+  }
+}
+
 // The days with entries, and all months as grids: weeks of 7 cells, Monday first, null before the 1st
 // and after the last day. A day has its entries and their merged data.
 class CalendarBackend : public Backend {
@@ -116,7 +136,7 @@ class CalendarBackend : public Backend {
       auto cell = day_json(day.date, language);
       cell["entries"] = entries_json(day, files);
       cell["data"] = nlohmann::json::object();
-      for (const auto& ref : day.entries) cell["data"].update(ref.day->data);   // the later item wins per key
+      merge_data(cell["data"], day);
       const unsigned month = cell["month"];
       if (months.empty() || months.back()["number"] != month) {
         if (!week.empty()) end_week();
