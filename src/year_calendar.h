@@ -49,6 +49,9 @@ class YearCalendar {
   // Gregorian dates, not shifted by the offset. Call it first, before the entries are added.
   void limit_to(const DayRange& range);
 
+  // Whether the day is in the range, or there is no range. A day of this calendar.
+  bool in_range(const CalendarDay& day) const;
+
   // The calendar keeps the entry and puts it on its days: with the offset, Pascha-relative, over New
   // Year. Null if the calendar is limited to a range and the entry is on none of its days.
   const Entry* add_entry(Entry entry);

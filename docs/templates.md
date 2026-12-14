@@ -77,8 +77,9 @@ The calendar backend generates a calendar of the year: calendar pages, or a cale
 template every day of the year, with the entries that are on it. The data are `year`, `offset_days`,
 `pascha`, `ui`, `days` and `months`.
 
-`months` has all 12 months, each with `number`, `name`, `days` and `weeks`. `weeks` is the month as a
-grid: a list of weeks, Monday first, each a list of 7 cells. A cell is a day, with or without entries,
+`months` has all 12 months, or with `--range` only the months that have a day in the range, so a
+template for part of a year can loop over `months` and use `loop.index` for the position. Each month has `number`, `name`, `days` and `weeks`. `weeks` is the
+month as a grid: a list of weeks, Monday first, each a list of 7 cells. A cell is a day, with or without entries,
 or `null` before the 1st and after the last day. A calendar page is a loop over the weeks and one over
 their cells, where `%% if cell` tells the days from the padding. `days` (in `months` and at the top)
 lists the days that have entries, as in the [events backend](#the-events-backend). A cell with

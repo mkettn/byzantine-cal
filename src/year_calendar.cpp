@@ -75,6 +75,10 @@ void YearCalendar::limit_to(const DayRange& range) {
   place(start, end, all_weekdays(), [&](CalendarDay& day) { (*in_range_)[static_cast<std::size_t>(&day - days_.data())] = true; });
 }
 
+bool YearCalendar::in_range(const CalendarDay& day) const {
+  return !in_range_ || (*in_range_)[static_cast<std::size_t>(&day - days_.data())];
+}
+
 const Entry* YearCalendar::add_entry(Entry entry) {
   const Entry& kept = entries_.emplace_back(std::move(entry));
   bool placed = false;

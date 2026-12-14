@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 #include <numeric>
+#include <set>
 #include <utility>
 
 #include "byzantine_cal_config.h"
@@ -132,8 +133,10 @@ class CalendarBackend : public Backend {
       while (week.size() < 7) week.push_back(nullptr);
       months.back()["weeks"].push_back(std::exchange(week, nlohmann::json::array()));
     };
+    std::set<unsigned> range_months;   // the months with a day in the range
     for (const auto& day : calendar) {
       auto cell = day_json(day.date, language);
+      if (calendar.in_range(day)) range_months.insert(cell["month"].get<unsigned>());
       cell["entries"] = entries_json(day, files);
       cell["data"] = nlohmann::json::object();
       merge_data(cell["data"], day);
@@ -152,6 +155,8 @@ class CalendarBackend : public Backend {
       if (week.size() == 7) end_week();
     }
     if (!week.empty()) end_week();
+    // With a range, only the months that it touches.
+    std::erase_if(months.get_ref<nlohmann::json::array_t&>(), [&](const nlohmann::json& month) { return !range_months.count(month["number"].get<unsigned>()); });
     auto model = base_model(calendar, language);
     model["days"] = std::move(days);
     model["months"] = std::move(months);
