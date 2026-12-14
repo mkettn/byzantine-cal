@@ -155,6 +155,7 @@ if(BUILD_TESTING)
   bcal_generate(files_sorted_old "${OLD}|${PRJ}/files-sorted.yaml" 0 "" files.sh "fasting.*theophany.*nicholas")
   bcal_expect_args(fixed_twice "${PRJ}/bad/fixed.yaml|--year=2026|-o|${OUT}/fixed" 1 "b.yaml:3: \"fasting!\" is already fixed at .*a.yaml:3")
   bcal_expect_args(sort_bad_value "${PRJ}/bad/sort-value.yaml|--year=2026|-o|${OUT}/sort_bad2" 1 "sort must be entries or date")
+  bcal_generate(empty_range_warns "${PRJ}/empty-range.yaml|--year=2026" 0 "Backwards.* has a range that ends before it starts")
   bcal_generate(files_filtered "${PRJ}/files-none.yaml|--year=2026" 0 "" files.sh "#!/bin/sh" "pandoc")
   # --range: the days of a range (Gregorian dates), and no entry that is on none of them.
   bcal_generate(range_one_day "${OLD}|--range=19.01|${CFG}/bcal.yaml" 0 "" events.md "### 2026-01-19, Monday.+Theophany" "Nicholas")

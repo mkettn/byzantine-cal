@@ -5,20 +5,26 @@ written, and how a year is generated from them.
 
 ## Dates
 
-Dates are written **day first, then month, separated by a dot**. A date is either fixed or
-relative to Orthodox Pascha.
+Dates are written **day first, then month, separated by a dot**. A date is a fixed date or
+relative to Orthodox Pascha, and has the same parts either way:
 
-| Syntax | Meaning |
+```
+(DD.MM | p)  [!]  [+N | -N | +Nd | -Nd | +Nw | -Nw]  [<weekday | >weekday]
+```
+
+| Part | Meaning |
 |---|---|
 | `25.12`, `6.1`, `06.01` | A fixed date. The leading zero is optional. `29.02` is accepted. |
-| `03.10!` | A fixed date that is not shifted by the offset of `--old`: it stays on 3 October. |
 | `p` | Pascha. |
-| `p+39`, `p+39d`, `p-7d` | Days after or before Pascha. `d` is the default unit. |
-| `p-7w`, `p+1w` | Weeks after or before Pascha. |
-| `p-7w<wed` | The result moved back to the previous Wednesday (or kept, if it is one). |
-| `p+1w>sun` | The result moved forward to the next Sunday (or kept, if it is one). |
+| `!` | The date is not shifted by the offset of `--old`: `03.10!` stays on 3 October. Pascha is not shifted anyway, so `p!` is accepted, and an info message says that the `!` has no effect. |
+| `+39`, `+39d`, `-7d` | Days after or before the date. `d` is the default unit. |
+| `+1w`, `-7w` | Weeks after or before the date. |
+| `<wed` | The result moved back to the previous Wednesday (or kept, if it is one). |
+| `>sun` | The result moved forward to the next Sunday (or kept, if it is one). |
 
-The `!` is for fixed dates only: Pascha-relative dates are not shifted anyway.
+The order of the parts is fixed and each one is optional: the `!` belongs to the date, so it comes
+first. The date is shifted by the offset of `--old` (unless it has a `!`), then by the days or weeks, and
+last to the weekday. Examples: `03.10!>wed`, `03.10+1w>sun`, `p-7w<wed`, `p+39`.
 
 Weekdays are `mon`, `tue`, `wed`, `thu`, `fri`, `sat` and `sun`.
 
@@ -32,6 +38,8 @@ A range is written `start..end`. Both ends are included.
 | `15.12..05.01` | An end before the start means the range crosses New Year. |
 | `p-49d..p` | A range between Pascha-relative dates. The end must not be before the start (checked unless an end has a `<` or `>` shift). |
 | `01.10!..07.10` | Each end has its own offset: this range starts on 1 October and, with `--old`, ends on 20 October. Whether a range crosses New Year is decided from the dates as written, so with only one `!` an end can land before the start (`01.10..07.10!` with `--old` is 14 to 7 October), and the range is empty. |
+| `28.12>mon..02.01` | A weekday shift moves an end after it is resolved. Whether a range crosses New Year is decided from the dates without the shift, and a shifted end can land before the start, which makes the range empty. |
+| `03.10+7..03.10+3` | The ends of fixed dates with days or weeks are not checked: an end before the start gives an empty range, and a warning says so. |
 | `01.01..p` | A mix of both. It is resolved within the year, and a range that ends before it starts is empty. |
 
 ## Generating a year
