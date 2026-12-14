@@ -45,12 +45,12 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const std::optional<std
   auto field_of = [&](const YAML::Node& key) -> std::string {
     if (!language || !key.IsScalar()) return "";
     auto text = key.Scalar();
-    const bool fixed = !text.empty() && text.back() == '!';   // `foo.de_DE!` is `foo!` for de_DE, like `foo!.de_DE`
+    const bool fixed = !text.empty() && text.back() == '!';   // only the last character counts: `foo.de_DE!` is `foo!` for de_DE
     if (fixed) text.pop_back();
     const auto dot = text.rfind('.');
     if (dot == std::string::npos || text.compare(dot + 1, std::string::npos, *language) != 0) return "";
     const auto field = text.substr(0, dot);
-    return field == "days" || field == "lang" || field == "apply_to" ? "" : field + (fixed ? "!" : "");
+    return field == "days" || field == "lang" || field == "apply_to" || field.empty() || field.back() == '!' ? "" : field + (fixed ? "!" : "");
   };
   std::vector<Field> fields;
   for (const auto& kv : map)
