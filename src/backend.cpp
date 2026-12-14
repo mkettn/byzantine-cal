@@ -119,7 +119,7 @@ void merge_data(nlohmann::json& data, const CalendarDay& day) {
   }
 }
 
-// The days with entries, and all months as grids: weeks of 7 cells, Monday first, null before the 1st
+// The days with entries, and the months as grids (with a range only the months of the range): weeks of 7 cells, Monday first, null before the 1st
 // and after the last day. A day has its entries and their merged data.
 class CalendarBackend : public Backend {
  public:
@@ -156,7 +156,9 @@ class CalendarBackend : public Backend {
     }
     if (!week.empty()) end_week();
     // With a range, only the months that it touches.
-    std::erase_if(months.get_ref<nlohmann::json::array_t&>(), [&](const nlohmann::json& month) { return !range_months.count(month["number"].get<unsigned>()); });
+    std::erase_if(months.get_ref<nlohmann::json::array_t&>(), [&](const nlohmann::json& month) {
+      return !range_months.count(month["number"].get<unsigned>());
+    });
     auto model = base_model(calendar, language);
     model["days"] = std::move(days);
     model["months"] = std::move(months);

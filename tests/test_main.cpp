@@ -406,6 +406,13 @@ int main() {
       part.limit_to(*bcal::parse_day_range("25.02..03.03").range);
       const auto m = bcal::find_backend("calendar").model(part, lang())["months"];
       CHECK(m.size() == 2 && m[0]["number"] == 2 && m[1]["number"] == 3 && m[0]["weeks"].size() == 5);
+      bcal::YearCalendar year_end(2026, 0);
+      year_end.limit_to(*bcal::parse_day_range("20.12..10.01").range);
+      const auto ym = bcal::find_backend("calendar").model(year_end, lang())["months"];
+      CHECK(ym.size() == 2 && ym[0]["number"] == 1 && ym[1]["number"] == 12 && ym[1]["weeks"].size() == 5);
+      bcal::YearCalendar outside(2026, 0);
+      outside.limit_to(*bcal::parse_day_range("29.02").range);   // no 29 February in 2026
+      CHECK(bcal::find_backend("calendar").model(outside, lang())["months"].empty());
       bcal::YearCalendar none(2026, 0);
       CHECK(bcal::find_backend("calendar").model(none, lang())["months"].size() == 12);
     }
