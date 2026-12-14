@@ -305,6 +305,10 @@ int main() {
         CHECK(text == "## A\n### B\n#C\n####### x\n```\n# code\n```\nsome # text\n   #### D\r\n##");
         CHECK(bcal::shift_headings("# A\n###### B\n", 2) == "### A\n###### B\n" && bcal::shift_headings("## A\n# B", -3) == "# A\n# B");
         CHECK(bcal::shift_headings("", 1).empty() && bcal::shift_headings("\n\n", 1) == "\n\n" && bcal::shift_headings("# x", 0) == "# x");
+        CHECK(bcal::shift_headings("````\n```\n# in\n```js\n# in\n````\n# out\n~~~\n# in\n~~~\n#\tTab\n#!sh\n# A #\n", 1) ==
+              "````\n```\n# in\n```js\n# in\n````\n## out\n~~~\n# in\n~~~\n##\tTab\n#!sh\n## A #\n");
+        CHECK(bcal::shift_headings("    # code\n# x", 1) == "    # code\n## x");
+        CHECK(throws<bcal::TemplateError>([&] { render("{{ read_file_content(f, \"x\") }}", {{"f", sb.dir.string()}}); }));
         const auto md2 = sb.write("h.md", "---\nname: H\n---\n\n# Title\ntext\n");
         CHECK(render("{{ read_file_content(f, 1) }}", {{"f", md2.string()}}) == "## Title\ntext");
       }

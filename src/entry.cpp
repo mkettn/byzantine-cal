@@ -195,7 +195,8 @@ std::string entry_body(const fs::path& file, const std::string& text) {
 
 std::string shift_headings(const std::string& text, int levels) {
   std::string out;
-  std::string fence;   // the ``` or ~~~ that opened a code block
+  char fence_char = 0;       // of the code fence that is open, 0 outside
+  std::size_t fence_size = 0;
   std::size_t at = 0;
   while (at < text.size()) {
     const auto end = std::min(text.find('\n', at), text.size() - 1);
@@ -203,15 +204,15 @@ std::string shift_headings(const std::string& text, int levels) {
     at = end + 1;
     const auto start = line.find_first_not_of(' ');
     if (start != std::string::npos && start <= 3) {
-      const auto marker = line.substr(start, 3);
-      if (marker == "```" || marker == "~~~") {
-        if (fence.empty()) fence = marker;
-        else if (marker == fence) fence.clear();
-      } else if (fence.empty() && line[start] == '#') {
-        const auto hashes = line.find_first_not_of('#', start);
-        const auto count = static_cast<int>(std::min(hashes, line.size()) - start);
-        if (count <= 6 && (hashes == std::string::npos || std::string(" \t\r\n").find(line[hashes]) != std::string::npos))
-          line.replace(start, static_cast<std::size_t>(count), std::string(static_cast<std::size_t>(std::clamp(count + levels, 1, 6)), '#'));
+      const char c = line[start];
+      const auto run = std::min(line.find_first_not_of(c, start), line.size()) - start;   // the characters in a row
+      if ((c == '`' || c == '~') && run >= 3) {
+        const bool bare = line.find_first_not_of(" \t\r\n", start + run) == std::string::npos;
+        if (!fence_char) fence_char = c, fence_size = run;
+        else if (c == fence_char && run >= fence_size && bare) fence_char = 0;   // a closing fence has no text after it
+      } else if (!fence_char && c == '#' && run <= 6 && (start + run == line.size() || std::string(" \t\r\n").find(line[start + run]) != std::string::npos)) {
+        const auto level = std::clamp(static_cast<int>(run) + levels, 1, 6);
+        line.replace(start, run, std::string(static_cast<std::size_t>(level), '#'));
       }
     }
     out += line;
