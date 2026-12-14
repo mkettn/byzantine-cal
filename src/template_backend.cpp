@@ -1,6 +1,7 @@
 #include "template_backend.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -172,6 +173,12 @@ std::string render_template(const nlohmann::json& model, const std::string& temp
     });
     env.add_callback("escape_ics", 1, [](inja::Arguments& args) {
       return escape_ics(args.at(0)->get<std::string>());
+    });
+    env.add_callback("floor", 1, [](inja::Arguments& args) {   // the integer below a number: floor(7 / 2) is 3
+      if (args.at(0)->is_number_integer()) return args.at(0)->get<long long>();
+      const double down = std::floor(args.at(0)->get<double>());
+      if (!(down >= -9e18 && down <= 9e18)) throw std::invalid_argument("floor: the number is too large");
+      return static_cast<long long>(down);
     });
     return env.render(template_text, model);
   } catch (const ConfigFileError&) {   // a missing include, like a missing template
