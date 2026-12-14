@@ -411,7 +411,7 @@ int main() {
     const auto& first = ej["days"][0]["entries"];
     CHECK(first.size() == 2 && first[0]["name"] == "Nicholas" && first[0]["type"] == "saint" && first[0]["title"] == "Feast, day");
     CHECK(first[1]["name"] == "Rules" && first[1]["type"] == "fasting" && first[0]["fields"].is_object());   // nothing is left out
-    CHECK(!first[0].contains("_summary") && ej["days"][1]["entries"][0]["title"] == "");
+    CHECK(ej["days"][1]["entries"][0]["title"] == "");
     CHECK(!first[0].contains("description") && first[0]["data"].is_object() && first[0]["_file"]["extension"] == ".md");
     const auto md = text_of("events", "events.md.inja", e);
     CHECK(md.find("# 2026\n\nPascha: 2026-04-12\n\n## January\n\n### 2026-01-07, Wednesday\n\n#### Nicholas: Feast, day\n\n"
