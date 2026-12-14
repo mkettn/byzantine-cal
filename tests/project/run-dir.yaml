@@ -4,4 +4,3 @@ language: en_US
 entries: [entries]
 outputs:
   - {backend: files, template: files.sh.inja, file: sub/run.sh, postprocess: 'ls {dir} > {dir}/listing.txt'}
-postprocess: 'ls {dir}/sub | sed s/run/ALL/ > {dir}/final.txt'

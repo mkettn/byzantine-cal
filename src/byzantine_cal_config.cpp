@@ -82,18 +82,14 @@ ByzantineCalConfig::ByzantineCalConfig(const fs::path& file) : file_(file) {
   for (const auto& option : root) {
     const std::string name = option.first.IsScalar() ? option.first.Scalar() : "";
     if (name != "template_dir" && name != "lang_dir" && name != "language" && name != "entries" &&
-        name != "outputs" && name != "vars" && name != "postprocess")
+        name != "outputs" && name != "vars")
       throw ConfigError(location(file, option.first) + "unknown option" +
                         (option.first.IsScalar() ? " \"" + name + "\"" : ""));
     for (const auto& earlier : seen)
       if (earlier == name) throw ConfigError(location(file, option.first) + name + " is set twice");
     seen.push_back(name);
 
-    if (name == "postprocess") {
-      if (!option.second.IsScalar() || option.second.Scalar().empty())
-        throw ConfigError(location(file, option.second) + "postprocess must be a shell command");
-      postprocess_ = option.second.Scalar();
-    } else if (name == "vars") {
+    if (name == "vars") {
       if (!option.second.IsMap())
         throw ConfigError(location(file, option.second) + "vars must be a map of values for the templates");
     } else if (name == "template_dir") {

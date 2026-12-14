@@ -26,16 +26,16 @@ static bool parse_int(const std::string& text, int& out) {
   return ec == std::errc() && ptr == text.data() + text.size();
 }
 
-// Runs a shell command in the project directory, with `{file}` (if there is a file) and `{dir}` replaced by
+// Runs a shell command in the project directory, with `{file}` and `{dir}` replaced by
 // absolute paths, quoted for the shell. 0 if it succeeded, else 1.
 static int run_command(std::string command, const std::filesystem::path& project, const std::filesystem::path& file,
-                       const std::filesystem::path& dir, const std::string& what) {
+                       const std::filesystem::path& dir) {
   namespace fs = std::filesystem;
   // One pass, so that a path that contains `{dir}` is not expanded again.
   const auto absolute = [](const std::filesystem::path& path) { return bcal::escape_sh(fs::absolute(path).lexically_normal().string()); };
   std::string expanded;
   for (std::size_t at = 0; at < command.size();) {
-    if (!file.empty() && command.compare(at, 6, "{file}") == 0) expanded += absolute(file), at += 6;
+    if (command.compare(at, 6, "{file}") == 0) expanded += absolute(file), at += 6;
     else if (command.compare(at, 5, "{dir}") == 0) expanded += absolute(dir), at += 5;
     else expanded += command[at++];
   }
@@ -43,7 +43,7 @@ static int run_command(std::string command, const std::filesystem::path& project
   spdlog::info("running {}", command);
   const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
   if (result == 0) return 0;
-  spdlog::error("the command for {} failed (status {})", what, WIFEXITED(result) ? WEXITSTATUS(result) : result);
+  spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
   return 1;
 }
 
@@ -77,8 +77,8 @@ Options:
                 Language of month and weekday names and of the entries: the
                 name of a language file in a lang_dir of the project file,
                 e.g. de_DE. Overrides the language option. Needs --year.
-  --allow-run   Run the postprocess commands of the outputs, after their files are written,
-                and of the project, after all. Without it they are skipped. Needs --year.
+  --allow-run   Run the commands of the postprocess option of the outputs, after their
+                files are written. Without it they are skipped. Needs --year.
   -h --help     Show this help.
   --version     Show version.
 
@@ -142,12 +142,9 @@ int main(int argc, char** argv) {
     std::string text, postprocess;
   };
   std::vector<Written> files;  // what to write, and where
-  std::string project_postprocess;
-  fs::path directory;
   try {
     spdlog::debug("reading {}", project.string());
     const bcal::ByzantineCalConfig config(project);
-    project_postprocess = config.postprocess();
     if (config.entry_paths().empty()) spdlog::warn("{}: no entries", project.string());
 
     // The language, for the names of months and weekdays and to select the entries.
@@ -191,7 +188,7 @@ int main(int argc, char** argv) {
 
     const auto find_template = [&config](const std::string& n) { return config.find_template(n); };
     bcal::GenerateContext context{project.parent_path(), find_template, config.cfg()};
-    directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
+    const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
     for (const auto& output : outputs) {
       bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter, in the range
       if (range) calendar.limit_to(*range);
@@ -217,7 +214,7 @@ int main(int argc, char** argv) {
   }
 
   // Any failure to write is an error, also one that only shows when closing the file. The command of an
-  // output runs after its file is written, the one of the project after all.
+  // output runs in the project directory, after its file is written.
   int status = 0;
   for (const auto& [file, text, postprocess] : files) {
     std::error_code ec;
@@ -236,12 +233,7 @@ int main(int argc, char** argv) {
       spdlog::warn("not running the command for {}: use --allow-run", file.string());
       continue;
     }
-    if (run_command(postprocess, project, file, file.parent_path(), file.string()) != 0 && status == 0) status = 1;
-  }
-  if (!project_postprocess.empty()) {   // once, after all outputs
-    if (status != 0) spdlog::warn("not running the postprocess command of the project: an output failed");
-    else if (!args["--allow-run"].asBool()) spdlog::warn("not running the postprocess command of the project: use --allow-run");
-    else if (run_command(project_postprocess, project, {}, directory, "the project") != 0) status = 1;
+    if (run_command(postprocess, project, file, file.parent_path()) != 0 && status == 0) status = 1;
   }
   return status;
 }
