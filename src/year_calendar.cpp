@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include <spdlog/spdlog.h>
+
 #include "pascha.h"
 
 namespace bcal {
@@ -76,12 +78,14 @@ void YearCalendar::limit_to(const DayRange& range) {
 const Entry* YearCalendar::add_entry(Entry entry) {
   const Entry& kept = entries_.emplace_back(std::move(entry));
   bool placed = false;
-  for (const EntryDay& entry_day : kept.days)
-    place(entry_day.day, entry_day.end.value_or(entry_day.day), entry_day.apply_to, [&](CalendarDay& day) {
+  for (const EntryDay& entry_day : kept.days) {
+    const bool empty = place(entry_day.day, entry_day.end.value_or(entry_day.day), entry_day.apply_to, [&](CalendarDay& day) {
       if (in_range_ && !(*in_range_)[static_cast<std::size_t>(&day - days_.data())]) return;
       day.entries.push_back({&kept, &entry_day});
       placed = true;
     });
+    if (empty) spdlog::warn("{}: \"{}\" has a range that ends before it starts, so it has no days", kept.file.string(), kept.name);
+  }
   if (in_range_ && !placed) {
     entries_.pop_back();
     return nullptr;
@@ -89,14 +93,15 @@ const Entry* YearCalendar::add_entry(Entry entry) {
   return &kept;
 }
 
-void YearCalendar::place(const Day& start, const Day& end, const Weekdays& weekdays,
+bool YearCalendar::place(const Day& start, const Day& end, const Weekdays& weekdays,
                          const std::function<void(CalendarDay&)>& set) {
   if (!is_solar(start) || !is_solar(end)) {
     // Pascha relative (or mixed): relative to this year.
     auto s = resolve(start, year_);
     auto e = resolve(end, year_);
-    if (s && e) apply(*s, *e, weekdays, set);
-    return;
+    if (!s || !e) return false;
+    apply(*s, *e, weekdays, set);
+    return *e < *s;
   }
   // A range of fixed dates whose end is before its start crosses New Year.
   // Dates of the previous or the next year can be shifted into this year.
@@ -104,11 +109,16 @@ void YearCalendar::place(const Day& start, const Day& end, const Weekdays& weekd
       end.month < start.month || (end.month == start.month && end.day < start.day);
   // The offsets of the ends move a date into this year from further away.
   const int span = 1 + std::max(std::abs(start.offset_days), std::abs(end.offset_days)) / 365;
+  bool any = false, all_empty = true;   // over the years in which both ends exist
   for (int y = year_ - span; y <= year_ + span; ++y) {
     auto s = resolve(start, y);
     auto e = resolve(end, crosses ? y + 1 : y);
-    if (s && e) apply(*s, *e, weekdays, set);
+    if (!s || !e) continue;
+    apply(*s, *e, weekdays, set);
+    any = true;
+    all_empty = all_empty && *e < *s;
   }
+  return any && all_empty;
 }
 
 const CalendarDay& YearCalendar::at(year_month_day date) const {

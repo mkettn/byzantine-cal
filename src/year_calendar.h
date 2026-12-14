@@ -67,7 +67,8 @@ class YearCalendar {
                                                int solar_year) const;
   void apply(std::chrono::sys_days first, std::chrono::sys_days last,
              const Weekdays& weekdays, const std::function<void(CalendarDay&)>& set);
-  void place(const Day& start, const Day& end, const Weekdays& weekdays,
+  // Whether the range resolves, but ends before it starts, so that it has no days.
+  bool place(const Day& start, const Day& end, const Weekdays& weekdays,
              const std::function<void(CalendarDay&)>& set);
 
   int year_;
