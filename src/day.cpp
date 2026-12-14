@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include <spdlog/spdlog.h>
+
 namespace bcal {
 
 namespace {
@@ -95,8 +97,11 @@ DayResult parse_pascha(const std::string& t) {
     r.offset_days = sign * n;
   }
 
-  if (auto error = parse_shift(r, t, i, "d, w, < or >"); !error.empty())
-    return fail(error + (i < t.size() && t[i] == '!' ? "; ! is for fixed dates, Pascha is not shifted" : ""));
+  if (i < t.size() && t[i] == '!') {   // accepted, for a date that is written like the fixed ones
+    spdlog::info("the ! in \"{}\" has no effect: Pascha dates are not shifted by the offset", t);
+    ++i;
+  }
+  if (auto error = parse_shift(r, t, i, "d, w, < or >"); !error.empty()) return fail(error);
   return {r, {}};
 }
 

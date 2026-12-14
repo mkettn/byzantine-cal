@@ -19,7 +19,7 @@ relative to Orthodox Pascha.
 | `p-7w<wed` | The result moved back to the previous Wednesday (or kept, if it is one). |
 | `p+1w>sun` | The result moved forward to the next Sunday (or kept, if it is one). |
 
-The `!` is for fixed dates only: Pascha-relative dates are not shifted anyway. It comes before the
+The `!` is for fixed dates. Pascha-relative dates are not shifted anyway, so `p+3!` is accepted but the `!` has no effect, and an info message says so. It comes before the
 weekday shift: `03.10!>wed`.
 
 Weekdays are `mon`, `tue`, `wed`, `thu`, `fri`, `sat` and `sun`.

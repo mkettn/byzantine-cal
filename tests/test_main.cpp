@@ -90,7 +90,8 @@ int main() {
 
   for (auto s : {"03.10!", "3.10!", "29.02!"}) CHECK(day_ok(s) && D(s).no_offset);
   CHECK(!D("03.10").no_offset);
-  for (auto s : {"p!", "p+3!", "03.10!x", "03.10!!", "!03.10", "!"}) CHECK(!day_ok(s));
+  for (auto s : {"p!", "p+3!", "p-7w!<wed"}) CHECK(day_ok(s) && !D(s).no_offset);   // ! has no effect
+  for (auto s : {"p!x", "p+3!!", "03.10!x", "03.10!!", "!03.10", "!"}) CHECK(!day_ok(s));
   for (auto s : {"03.10>wed", "03.10!<wed", "3.10!>sun"}) CHECK(day_ok(s));
   CHECK(D("03.10!>wed").no_offset && D("03.10!>wed").next_weekday == 2 && D("03.10<mon").prev_weekday == 0 && !D("03.10<mon").no_offset);
   for (auto s : {"03.10>", "03.10!>xyz", "03.10>wed!", "03.10<wed>fri"}) CHECK(!day_ok(s));
