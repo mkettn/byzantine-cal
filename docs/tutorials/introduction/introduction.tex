@@ -221,7 +221,7 @@ days:
 %% for day in days
 ## {{ day.date }}, {{ day.weekday_name }}
 %% for e in day.entries
-- **{{ escape_markdown(e._summary) }}**
+- **{{ escape_markdown(e.name) }}**
 %% endfor
 %% endfor
 \end{lstlisting}
@@ -236,7 +236,7 @@ days:
 \begin{lstlisting}
 all:       year, offset_days, pascha, ui.*, cfg
 events:    days[], months[]: day.date, day.weekday_name,
-           day.entries[] (e.name, e.title, e._summary,
+           day.entries[] (e.name, e.title,
            e.fields, e.data, e._file)
 calendar:  the same, plus all months with weeks[],
            and day.data: the merged data of a day

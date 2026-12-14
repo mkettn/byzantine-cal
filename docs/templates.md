@@ -43,14 +43,13 @@ The data are `year`, `offset_days`, `pascha` (`YYYY-MM-DD`), `ui` (the texts of 
 (the months that have such a day, each with `number`, `name` and its `days`). A day has the list `entries`.
 Every entry of the calendar is in it: to show only some, use the `filter` of the output (see
 [Configuration](configuration.md#the-project-file)). An entry has the following. What the program adds, and is
-not a field of the entry file, starts with an underscore (`_summary`, `_file`):
+not a field of the entry file, starts with an underscore (`_file`):
 
 | Name | Content |
 |---|---|
 | `name` | The name of the entry. |
 | `type` | The type of the entry, empty without one. |
 | `title` | The title of the item that is on the day, empty without one. |
-| `_summary` | The name, and the title after it if there is one: `Nicholas: Feast day`. |
 | `data` | The annotations of the item, as a map. |
 | `fields` | All fields of the header of the entry (but `days`), as a map: `e.fields.rank`. |
 | `_file` | The file that the entry was read from, see below. The text of a `.md` file is `read_file_content(e._file.path)`. |
@@ -199,7 +198,7 @@ program adds the following:
   are. A file that cannot be read is an error (exit status 2).
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
-  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e._summary), 75) }}`.
+  not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.name), 75) }}`.
   The line ends stay the ones of the text, and `line_mode` changes them afterwards.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
@@ -219,7 +218,7 @@ An example that lists the entries of each day:
 ```
 %% for day in days
 %% for e in day.entries
-- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e._summary) }}
+- {{ day.date }} ({{ escape_markdown(day.weekday_name) }}): {{ escape_markdown(e.name) }}
 %% endfor
 %% endfor
 ```
