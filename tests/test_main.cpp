@@ -837,6 +837,11 @@ int main() {
                                         "days: [{\"05.01\": {title: T, title.de_DE: Titel, note.en_US: x}}]\n---\n");
       const auto at = bcal::load_entry_file(fb, {"de_AT", "de_DE", "en_US"}).at(0);   // the nearest language that has the text
       CHECK(at.name == "Nikolaus" && at.type == "english" && at.days[0].title == "Titel" && at.days[0].data["note"] == "x");
+      const auto bang = sb.write("bang.yaml", "name: A\ndays: [{\"05.01\": {k.de_DE!: far, k.de_AT: near}}]\n");
+      CHECK(bcal::load_entry_file(bang, {"de_AT", "de_DE"}).at(0).days[0].data["k"] == "near" && bcal::load_entry_file(bang, {"de_AT", "de_DE"}).at(0).days[0].fixed.empty());
+      CHECK(bcal::load_entry_file(bang, {"de_DE"}).at(0).days[0].fixed.count("k") == 1);   // fixed in the farther language only
+      const auto chain = sb.write("chain.md", "---\nname: N\nlang: de_DE\ndays: [\"01.01\"]\n---\n");
+      CHECK(bcal::load_entry_paths({chain}, {"de_AT", "de_DE"}).empty() && bcal::load_entry_paths({chain}, {"de_DE", "en_US"}).size() == 1);   // lang: is the run's own
       CHECK(bcal::load_entry_file(fb, {"de_AT"}).at(0).name == "N" && bcal::load_entry_file(fb, {"de_AT", "fr_FR"}).at(0).name == "N");
       CHECK(bcal::load_entry_file(fb, {"en_US", "de_DE"}).at(0).name == "Nicholas" && !bcal::load_entry_file(fb, {"de_AT", "de_DE"}).at(0).fields.contains("name.de_DE"));
       CHECK(throws<std::invalid_argument>([&] { load_one(sb.write("fy.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo: b}}]\n---\n")); }));

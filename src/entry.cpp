@@ -61,8 +61,9 @@ std::vector<Field> resolve_fields(const YAML::Node& map, const Languages& langua
     for (const auto& kv : map) {
       const auto name = field_of(kv.first, *language);
       if (name.empty()) continue;
-      const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return f.name == name; });
-      if (same != fields.end()) same->key = kv.first, same->value = kv.second;
+      const auto bare = [](const std::string& n) { return n.empty() || n.back() != '!' ? n : n.substr(0, n.size() - 1); };
+      const auto same = std::find_if(fields.begin(), fields.end(), [&](const Field& f) { return bare(f.name) == bare(name); });
+      if (same != fields.end()) *same = {name, kv.first, kv.second};   // a nearer language also decides on the `!`
       else fields.push_back({name, kv.first, kv.second});
     }
   }
