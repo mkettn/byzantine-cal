@@ -289,6 +289,9 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ 1 / 0 }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ escape_markdown() }}"); }));
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
+    CHECK(render("{{ floor(7 / 2) }} {{ floor(-0.5) }} {{ floor(4) }} {{ floor(5 / 2) * 2 }}") == "3 -1 4 4");
+    CHECK(throws<bcal::TemplateError>([&] { render("{{ floor(\"x\") }}"); }));
+    CHECK(render("%% for i in [7, 8]\n{{ loop.index }}{{ loop.index1 }} \n%% endfor") == "01 \n12 \n");   // loop.index is 0-based
     CHECK(bcal::escape_sh("a b") == "'a b'" && bcal::escape_sh("it's") == "'it'\\''s'" && bcal::escape_sh("") == "''");
     CHECK(render("{{ escape_sh(\"a b\") }}") == "'a b'");
     {

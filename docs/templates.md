@@ -200,6 +200,9 @@ program adds the following:
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
   not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.name), 75) }}`.
   The line ends stay the ones of the text, and `line_mode` changes them afterwards.
+- **`floor(number)`** is the integer below a number. Inja's `/` is a division with decimals and its `int()`
+  does not accept numbers, so `floor(i / 2)` is the way to place item `i` in a grid of 2 columns: `floor(7 / 2)`
+  is 3, `floor(-0.5)` is -1.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
 - **`include`** puts another file in a template, for example a navigation bar that is shared by
@@ -212,6 +215,8 @@ program adds the following:
   A file that is not found is an error like a missing template.
 - **Whitespace:** a block (`{% ... %}`) that is alone on its line leaves no empty line behind, and
   one at the end of a line takes the line break with it.
+  Spaces and tabs before a block at the start of a line are removed as well.
+- **`loop.index`** in a `for` is **0-based**: 0 for the first item. `loop.index1` is 1-based.
 
 An example that lists the entries of each day:
 
