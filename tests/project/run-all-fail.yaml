@@ -3,4 +3,4 @@ lang_dir: [../../lang]
 language: en_US
 entries: [entries]
 outputs: [{backend: files, template: files.sh.inja, file: run.sh, postprocess: 'exit 3'}]
-postprocess: 'touch {dir}/final.txt'
+postprocess: 'echo MARK >> {dir}/run.sh'

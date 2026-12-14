@@ -26,18 +26,20 @@ static bool parse_int(const std::string& text, int& out) {
   return ec == std::errc() && ptr == text.data() + text.size();
 }
 
-// Runs a shell command in the project directory. `{file}` and `{dir}` are replaced by absolute paths, quoted
-// for the shell (`{file}` only if there is a file). 0 if it succeeded, else 1.
+// Runs a shell command in the project directory, with `{file}` (if there is a file) and `{dir}` replaced by
+// absolute paths, quoted for the shell. 0 if it succeeded, else 1.
 static int run_command(std::string command, const std::filesystem::path& project, const std::filesystem::path& file,
                        const std::filesystem::path& dir, const std::string& what) {
   namespace fs = std::filesystem;
-  auto replace = [&](const std::string& placeholder, const fs::path& path) {
-    const auto quoted = bcal::escape_sh(fs::absolute(path).string());
-    for (auto at = command.find(placeholder); at != std::string::npos; at = command.find(placeholder, at + quoted.size()))
-      command.replace(at, placeholder.size(), quoted);
-  };
-  if (!file.empty()) replace("{file}", file);
-  replace("{dir}", dir);
+  // One pass, so that a path that contains `{dir}` is not expanded again.
+  const auto absolute = [](const std::filesystem::path& path) { return bcal::escape_sh(fs::absolute(path).lexically_normal().string()); };
+  std::string expanded;
+  for (std::size_t at = 0; at < command.size();) {
+    if (!file.empty() && command.compare(at, 6, "{file}") == 0) expanded += absolute(file), at += 6;
+    else if (command.compare(at, 5, "{dir}") == 0) expanded += absolute(dir), at += 5;
+    else expanded += command[at++];
+  }
+  command = expanded;
   spdlog::info("running {}", command);
   const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
   if (result == 0) return 0;
@@ -215,7 +217,7 @@ int main(int argc, char** argv) {
   }
 
   // Any failure to write is an error, also one that only shows when closing the file. The command of an
-  // output runs in the project directory, after its file is written.
+  // output runs after its file is written, the one of the project after all.
   int status = 0;
   for (const auto& [file, text, postprocess] : files) {
     std::error_code ec;

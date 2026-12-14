@@ -79,14 +79,14 @@ is. A command that fails makes the exit status 1. The file stays: to get rid of 
 directory afterwards. The commands run in the order of the outputs, each one right after its own file is written.
 
 The project file can have a `postprocess` of its own, which runs once, after all outputs are written and
-their commands have run, for a result that needs several outputs, such as a booklet made of two files:
+their commands have run, for a result that needs several outputs, such as a booklet made of two files. It needs `--allow-run` as well:
 
 ```yaml
 postprocess: 'pandoc {dir}/saints.md {dir}/fasting.md -o {dir}/booklet.pdf'
 ```
 
 `{dir}` in it is the output directory (`--output-dir`), and `{file}` is not replaced. It does not run if
-a file could not be written or a command of an output failed.
+a file could not be written or a command of an output failed. If it fails, the exit status is 1.
 
 The commands run only with `--allow-run`: a project file can then run anything, so use it for projects
 you trust. Without it they are skipped with a warning, and the files are written as usual.
