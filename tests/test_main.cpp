@@ -641,14 +641,14 @@ int main() {
     sb.write("e/a.yaml", "name: A\ndays: [\"01.01\"]\n---\nname: A2\nlang: en_US\ndays: [\"01.01\"]\n");
     sb.write("f.yaml", "name: F\ndays: [\"03.01\"]\n");
     sb.write("g.md", "---\nname: G\ndays: [\"04.01\"]\n---\n");
-    auto names = [&](std::vector<std::filesystem::path> paths, const std::optional<std::string>& l = std::nullopt) {
+    auto names = [&](std::vector<std::filesystem::path> paths, const bcal::Languages& l = {}) {
       std::string out;
       for (const auto& e : bcal::load_entry_paths(paths, l)) out += e.name + ";";
       return out;
     };
     CHECK(names({sb.dir / "f.yaml", sb.dir / "e", sb.dir / "g.md"}) == "F;A;A2;B;G;");   // in the order of the list
     CHECK(names({sb.dir / "g.md", sb.dir / "f.yaml"}) == "G;F;" && names({}).empty());
-    CHECK(names({sb.dir / "e", sb.dir / "f.yaml"}, "de_DE") == "A;B;F;" && names({sb.dir / "e"}, "fr_FR") == "A;");
+    CHECK(names({sb.dir / "e", sb.dir / "f.yaml"}, {"de_DE"}) == "A;B;F;" && names({sb.dir / "e"}, {"fr_FR"}) == "A;");
     CHECK(throws<bcal::ConfigFileError>([&] { names({sb.dir / "nope.yaml"}); }));
     sb.write("h.yml", "name: H\ndays: [\"05.01\"]\n");
     CHECK(throws<std::invalid_argument>([&] { names({sb.dir / "h.yml"}); }));   // not .md or .yaml
@@ -831,8 +831,19 @@ int main() {
       const auto fx = load_one(sb.write("fx.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, bar: b}}]\n---\n"));
       CHECK(fx.days[0].data == nlohmann::json({{"foo", "a"}, {"bar", "b"}}) && fx.days[0].fixed.size() == 1 && fx.days[0].fixed.at("foo") == 3);
       const auto fl = sb.write("fl.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo.de_DE!: b, bar.de_DE!: c}}]\n---\n");
-      CHECK(bcal::load_entry_file(fl, "de_DE").at(0).days[0].data == nlohmann::json({{"foo", "b"}, {"bar", "c"}}));
+      CHECK(bcal::load_entry_file(fl, {"de_DE"}).at(0).days[0].data == nlohmann::json({{"foo", "b"}, {"bar", "c"}}));
       CHECK(bcal::load_entry_file(fl).at(0).days[0].data["foo"] == "a");
+      const auto fb = sb.write("fb.md", "---\nname: N\nname.de_DE: Nikolaus\nname.en_US: Nicholas\ntype: saint\ntype.en_US: english\n"
+                                        "days: [{\"05.01\": {title: T, title.de_DE: Titel, note.en_US: x}}]\n---\n");
+      const auto at = bcal::load_entry_file(fb, {"de_AT", "de_DE", "en_US"}).at(0);   // the nearest language that has the text
+      CHECK(at.name == "Nikolaus" && at.type == "english" && at.days[0].title == "Titel" && at.days[0].data["note"] == "x");
+      const auto bang = sb.write("bang.yaml", "name: A\ndays: [{\"05.01\": {k.de_DE!: far, k.de_AT: near}}]\n");
+      CHECK(bcal::load_entry_file(bang, {"de_AT", "de_DE"}).at(0).days[0].data["k"] == "near" && bcal::load_entry_file(bang, {"de_AT", "de_DE"}).at(0).days[0].fixed.empty());
+      CHECK(bcal::load_entry_file(bang, {"de_DE"}).at(0).days[0].fixed.count("k") == 1);   // fixed in the farther language only
+      const auto chain = sb.write("chain.md", "---\nname: N\nlang: de_DE\ndays: [\"01.01\"]\n---\n");
+      CHECK(bcal::load_entry_paths({chain}, {"de_AT", "de_DE"}).empty() && bcal::load_entry_paths({chain}, {"de_DE", "en_US"}).size() == 1);   // lang: is the run's own
+      CHECK(bcal::load_entry_file(fb, {"de_AT"}).at(0).name == "N" && bcal::load_entry_file(fb, {"de_AT", "fr_FR"}).at(0).name == "N");
+      CHECK(bcal::load_entry_file(fb, {"en_US", "de_DE"}).at(0).name == "Nicholas" && !bcal::load_entry_file(fb, {"de_AT", "de_DE"}).at(0).fields.contains("name.de_DE"));
       CHECK(throws<std::invalid_argument>([&] { load_one(sb.write("fy.md", "---\nname: F\ndays: [{\"05.01\": {foo!: a, foo: b}}]\n---\n")); }));
     }
     {   // <field>.<language> in the header and in the annotations of a day
@@ -840,27 +851,27 @@ int main() {
           "---\nname: Nicholas\nname.de_DE: Nikolaus\nname.en_US: Nicholas (en)\ntype: saint\nrank: great\nrank.de_DE: hoch\nonly.de_DE: nur\nv.bar: 1\n"
           "days:\n  - \"06.12\": {title: Feast day, title.de_DE: Gedenktag, fasting: no_oil, fasting.de_DE: no_wine, note.en_US: x, rule.de_DE: y}\n"
           "  - \"07.12\": Plain\n---\n");
-      const auto de = bcal::load_entry_file(file, "de_DE").at(0);
+      const auto de = bcal::load_entry_file(file, {"de_DE"}).at(0);
       CHECK(de.name == "Nikolaus" && de.fields["name"] == "Nikolaus" && de.fields["rank"] == "hoch" && de.fields["only"] == "nur" && de.type == "saint");
       CHECK(de.fields.size() == 6 && !de.fields.contains("name.de_DE") && de.fields["name.en_US"] == "Nicholas (en)" && de.fields["v.bar"] == "1");   // other keys stay
       CHECK(de.days[0].title == "Gedenktag" && de.days[0].data == nlohmann::json({{"fasting", "no_wine"}, {"note.en_US", "x"}, {"rule", "y"}}) && de.days[1].title == "Plain");
       CHECK(bcal::matches(de, {{"rank", {"hoch"}}}) && !bcal::matches(de, {{"rank", {"great"}}}));   // the filter compares the resolved value
-      const auto en = bcal::load_entry_file(file, "en_US").at(0);
+      const auto en = bcal::load_entry_file(file, {"en_US"}).at(0);
       CHECK(en.name == "Nicholas (en)" && en.fields["rank"] == "great" && en.fields["rank.de_DE"] == "hoch" && !en.fields.contains("only") && en.days[0].title == "Feast day");
       CHECK(en.days[0].data == nlohmann::json({{"fasting", "no_oil"}, {"fasting.de_DE", "no_wine"}, {"note", "x"}, {"rule.de_DE", "y"}, {"title.de_DE", "Gedenktag"}}));
       const auto none = bcal::load_entry_file(file).at(0);   // no language: nothing is replaced
       CHECK(none.name == "Nicholas" && none.fields["rank"] == "great" && none.fields["name.de_DE"] == "Nikolaus" && none.days[0].title == "Feast day");
-      CHECK(bcal::load_entry_file(file, "fr_FR").at(0).name == "Nicholas");
-      CHECK(bcal::load_entry_file(sb.write("tr2.yaml", "name: A\nname.de: B\ndays: [\"01.01\"]\n"), "de").at(0).name == "B");   // any language name
+      CHECK(bcal::load_entry_file(file, {"fr_FR"}).at(0).name == "Nicholas");
+      CHECK(bcal::load_entry_file(sb.write("tr2.yaml", "name: A\nname.de: B\ndays: [\"01.01\"]\n"), {"de"}).at(0).name == "B");   // any language name
       // only the exact key is a translation: the last dot, the whole language
-      const auto keys = bcal::load_entry_file(sb.write("tr4.yaml", "name: A\nx: 1\nx.de_DE: 2\nx.DE_DE: 3\nx.de_DEX: 4\nx.de_D: 5\na.b.de_DE: 6\n.de_DE: 7\nlang.de_DE: fr_FR\ndays.de_DE: [\"02.02\"]\ndays: [\"01.01\"]\n"), "de_DE").at(0);
+      const auto keys = bcal::load_entry_file(sb.write("tr4.yaml", "name: A\nx: 1\nx.de_DE: 2\nx.DE_DE: 3\nx.de_DEX: 4\nx.de_D: 5\na.b.de_DE: 6\n.de_DE: 7\nlang.de_DE: fr_FR\ndays.de_DE: [\"02.02\"]\ndays: [\"01.01\"]\n"), {"de_DE"}).at(0);
       CHECK(keys.fields["x"] == "2" && keys.fields["x.DE_DE"] == "3" && keys.fields["x.de_DEX"] == "4" && keys.fields["x.de_D"] == "5" && keys.fields["a.b"] == "6" && keys.fields[".de_DE"] == "7");
       CHECK(keys.lang.empty() && keys.days.size() == 1 && keys.days[0].day.day == 1);   // days, lang and apply_to are the same in every language
-      const auto ap = bcal::load_entry_file(sb.write("tr5.yaml", "name: A\ndays:\n  - \"01.01\": {apply_to: mon, apply_to.de_DE: sat}\n"), "de_DE").at(0);
+      const auto ap = bcal::load_entry_file(sb.write("tr5.yaml", "name: A\ndays:\n  - \"01.01\": {apply_to: mon, apply_to.de_DE: sat}\n"), {"de_DE"}).at(0);
       CHECK(ap.days[0].apply_to == bcal::Weekdays({0}) && ap.days[0].data["apply_to.de_DE"] == "sat");   // no translation of apply_to
       const auto empty = sb.write("tr3.md", "---\nname: A\nname.de_DE: \"\"\ndays: [\"01.01\"]\n---\n");   // checked when it is the one used
-      CHECK(throws<std::invalid_argument>([&] { bcal::load_entry_file(empty, "de_DE"); }) && bcal::load_entry_file(empty, "en_US").at(0).name == "A");
-      try { bcal::load_entry_file(empty, "de_DE"); } catch (const std::invalid_argument& e) { CHECK(std::string(e.what()).find("tr3.md:3: name must be non-empty text") != std::string::npos); }   // the line of the translation
+      CHECK(throws<std::invalid_argument>([&] { bcal::load_entry_file(empty, {"de_DE"}); }) && bcal::load_entry_file(empty, {"en_US"}).at(0).name == "A");
+      try { bcal::load_entry_file(empty, {"de_DE"}); } catch (const std::invalid_argument& e) { CHECK(std::string(e.what()).find("tr3.md:3: name must be non-empty text") != std::string::npos); }   // the line of the translation
     }
     CHECK(bad("a9.md", "---\nname: A\ndays:\n  - \"01.01\": {m: {? {x: 1} : 2}}\n---\n", "a9.md:4: the annotation \"m\" has a name that is not text"));
     CHECK(bad("a10.md", "---\nname: A\ndays:\n  - \"01.01\": {apply_to: [sat, sun]}\n---\n", "a10.md:4: apply_to must be text"));
@@ -922,19 +933,19 @@ int main() {
     CHECK(throws<bcal::ConfigFileError>([&] { bcal::load_entries(sb.dir / "nope"); }));
     sb.write("entries/de.md", "---\nname: D\nlang: de_DE\ndays: [\"04.01\"]\n---\n");
     sb.write("entries/en.md", "---\nname: E\nlang: en_US\ndays: [\"05.01\"]\n---\n");
-    auto names = [&](const std::optional<std::string>& l) {
+    auto names = [&](const bcal::Languages& l) {
       std::string out;
       for (const auto& s : bcal::load_entries(sb.dir / "entries", l)) out += s.name + s.lang + ";";
       return out;
     };
-    CHECK(names(std::nullopt) == "Z;A;B;Dde_DE;Een_US;Y1;Y2;");
-    CHECK(names("de_DE") == "Z;A;B;Dde_DE;Y1;Y2;" && names("en_US") == "Z;A;B;Een_US;Y1;Y2;" && names("de_AT") == "Z;A;B;Y1;Y2;");
+    CHECK(names({}) == "Z;A;B;Dde_DE;Een_US;Y1;Y2;");
+    CHECK(names({"de_DE"}) == "Z;A;B;Dde_DE;Y1;Y2;" && names({"en_US"}) == "Z;A;B;Een_US;Y1;Y2;" && names({"de_AT"}) == "Z;A;B;Y1;Y2;");
     sb.write("entries/mixed.yaml", "name: M1\nlang: de_DE\ndays: [\"08.01\"]\n---\nname: M2\nlang: en_US\ndays: [\"09.01\"]\n");
     sb.write("entries/other.yml", "name: ignored\ndays: [\"31.04\"]\n");
-    CHECK(names("de_DE").find("M1de_DE;") != std::string::npos && names("de_DE").find("M2") == std::string::npos);
+    CHECK(names({"de_DE"}).find("M1de_DE;") != std::string::npos && names({"de_DE"}).find("M2") == std::string::npos);
     std::filesystem::remove(sb.dir / "entries/mixed.yaml");
     sb.write("entries/bad.md", "---\nname: X\nlang: fr_FR\ndays: []\n---\n");
-    CHECK(throws<std::invalid_argument>([&] { bcal::load_entries(sb.dir / "entries", "de_DE"); }));   // invalid although ignored
+    CHECK(throws<std::invalid_argument>([&] { bcal::load_entries(sb.dir / "entries", {"de_DE"}); }));   // invalid although ignored
     std::filesystem::remove(sb.dir / "entries/bad.md");
     std::filesystem::remove(sb.dir / "entries/loop.md");
     sb.write("entries/c.md", "broken");

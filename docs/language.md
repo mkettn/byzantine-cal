@@ -65,6 +65,9 @@ has `fallback: en_US`.
 - **The months and the weekdays must be there at the end** of the chain. The `ui` texts the template
   needs have to be there as well, or the template fails with a "variable not found" error.
 
+The texts of the entries use the same chain: with `--lang=de_AT` an entry's `name.de_AT`, then
+`name.de_DE`, then `name.en_US` is used, else `name` (see [Entries](entries.md#languages)).
+
 ## Adding a language
 
 Write `fr_FR.yaml` next to the others (or in your own `lang_dir`, see

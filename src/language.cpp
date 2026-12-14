@@ -44,6 +44,7 @@ void Language::load(const std::filesystem::path& file, const LanguageFileFinder&
   // The fallback first, so that the keys of this file replace its keys.
   if (const YAML::Node fallback = root["fallback"]; fallback.IsDefined()) {
     if (!fallback.IsScalar()) throw ConfigError(location(file, fallback) + "fallback must be the name of a language");
+    fallbacks_.push_back(fallback.Scalar());
     std::filesystem::path next;
     try {
       next = find(fallback.Scalar());

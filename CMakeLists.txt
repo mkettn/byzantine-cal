@@ -141,6 +141,8 @@ if(BUILD_TESTING)
   bcal_generate(include_found "${PRJ}/include.yaml|--year=2026" 0 "" include.md "2026: \\[partial of the project\\]")
   bcal_generate(include_override "${PRJ}/include-override.yaml|--year=2026" 0 "" include.md "2026: \\[partial of the override\\]")
   bcal_expect_args(include_missing "${PRJ}/include-missing.yaml|--year=2026|-o|${OUT}/include_missing" 2 "cannot find the template nope.inc.inja in the template_dir")
+  # de_AT falls back to de_DE (language files), so the texts of de_DE are used.
+  bcal_generate(lang_text_fallback "${PRJ}/translated.yaml|--year=2026|--lang=de_AT" 0 "" names.md "Nikolaus von Myra: Gedenktag")
   bcal_generate(cfg_variable "${PRJ}/cfg.yaml|--year=2026" 0 "" cfg.md "https://example.org/cal 4 en_US tpl events")
   bcal_expect_args(vars_not_a_map "${PRJ}/bad/vars.yaml|--year=2026|-o|${OUT}/vars_bad" 1 "vars must be a map")
   bcal_generate(files_fields "${PRJ}/files-fields.yaml|--year=2026" 0 "" files-fields.txt "Nicholas of Myra=Feast day=.*Bishop of \\*Myra\\*.*=2026-05-09 Translation of the relics;2026-12-06 Feast day;")
