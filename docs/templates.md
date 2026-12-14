@@ -202,7 +202,7 @@ program adds the following:
   The line ends stay the ones of the text, and `line_mode` changes them afterwards.
 - **`floor(number)`** is the integer below a number. Inja's `/` is a division with decimals and its `int()`
   does not accept numbers, so `floor(i / 2)` is the way to place item `i` in a grid of 2 columns: `floor(7 / 2)`
-  is 3, `floor(-0.5)` is -1.
+  is 3, `floor(-0.5)` is -1. Text is an error, and so is a number beyond 9e18.
 - **Line statements** start with `%%` and are the best way to write a `for` or an `if`: the line
   leaves no empty line behind. Inja's default, `##`, would be a Markdown heading.
 - **`include`** puts another file in a template, for example a navigation bar that is shared by

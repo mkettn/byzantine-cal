@@ -291,7 +291,9 @@ int main() {
     CHECK(throws<bcal::TemplateError>([&] { render("{{ upper(1) }}"); }));
     CHECK(render("{{ floor(7 / 2) }} {{ floor(-0.5) }} {{ floor(4) }} {{ floor(5 / 2) * 2 }}") == "3 -1 4 4");
     CHECK(throws<bcal::TemplateError>([&] { render("{{ floor(\"x\") }}"); }));
-    CHECK(render("%% for i in [7, 8]\n{{ loop.index }}{{ loop.index1 }} \n%% endfor") == "01 \n12 \n");   // loop.index is 0-based
+    CHECK(throws<bcal::TemplateError>([&] { render("{{ floor(1e19) }}"); }) && render("{{ floor(9007199254740993) }}") == "9007199254740993");
+    CHECK(render("x\n  {% if true %}\ny\n  {% endif %}\nz") == "x\ny\nz");   // spaces before a block are removed
+    CHECK(render("%% for i in [7, 8]\n{{ loop.index }}-{{ loop.index1 }}\n%% endfor") == "0-1\n1-2\n");   // loop.index is 0-based
     CHECK(bcal::escape_sh("a b") == "'a b'" && bcal::escape_sh("it's") == "'it'\\''s'" && bcal::escape_sh("") == "''");
     CHECK(render("{{ escape_sh(\"a b\") }}") == "'a b'");
     {
