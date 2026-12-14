@@ -173,6 +173,13 @@ int main() {
                                             {D("03.10!<wed"), "", std::nullopt, bcal::all_weekdays(), {}}}));
       CHECK(sh.at(10, 7).entries.size() == 1 && sh.at(10, 21).entries.size() == 1 && sh.at(9, 30).entries.size() == 1);
       CHECK(sh.at(10, 3).entries.empty() && sh.at(10, 16).entries.empty());
+      // ranges, a shift into the next year, and 29.02 in a year without it
+      bcal::YearCalendar rg(2026, 0);
+      rg.add_entry(make_entry("R", "", {{D("03.10>wed"), "", D("09.10"), bcal::all_weekdays(), {}},
+                                        {D("30.12>mon"), "", std::nullopt, bcal::all_weekdays(), {}},
+                                        {D("29.02>mon"), "", std::nullopt, bcal::all_weekdays(), {}}}));
+      CHECK(rg.at(10, 6).entries.empty() && rg.at(10, 7).entries.size() == 1 && rg.at(10, 9).entries.size() == 1 && rg.at(10, 10).entries.empty());
+      CHECK(rg.at(1, 5).entries.size() == 1 && rg.at(1, 4).entries.empty());   // 30.12.2025 is a Tuesday: the next Monday is 5.1.
     }
     bcal::YearCalendar w(2026, 13);                                    // with apply_to, with Pascha, and 29.02!
     w.add_entry(make_entry("Mon", "", {{D("01.10!"), "", D("14.10!"), {0}, {}}, {D("01.01!"), "", D("p"), {6}, {}}}));

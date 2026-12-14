@@ -30,7 +30,7 @@ static const char USAGE[] = R"(byzantine-cal - check the entries of a project an
 
 The project file names the entries (saints, events, fasting rules) and the outputs to generate.
 Dates in the entries are written DD.MM (e.g. 25.12), ranges as DD.MM..DD.MM,
-and Pascha-relative days as p, p+39, p-7w, p-7w<wed.
+and Pascha-relative days as p, p+39, p-7w, p-7w<wed, and a fixed date can be moved to a weekday too: 03.10!>wed.
 
 Usage:
   byzantine-cal [options] <project_file>

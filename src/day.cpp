@@ -68,8 +68,8 @@ DayResult parse_solar(const std::string& text) {
   r.day = *d;
   r.month = *m;
   r.no_offset = bang;
-  if (const auto error = parse_shift(r, text, end == std::string::npos ? text.size() : end + bang); !error.empty())
-    return fail(error);
+  const size_t shift_at = end == std::string::npos ? text.size() : end + (bang ? 1 : 0);
+  if (const auto error = parse_shift(r, text, shift_at); !error.empty()) return fail(error);
   return {r, {}};
 }
 
