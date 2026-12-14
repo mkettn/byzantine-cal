@@ -186,6 +186,8 @@ class FilesBackend : public Backend {
       if (at == seen.end()) {
         seen.push_back(file["path"]);
         at = seen.end() - 1;
+        file["entry_name"] = entry.name;   // `name` is the file name
+        file["title"] = entry.days.front().title;
         file["entries"] = nlohmann::json::array();
         files.push_back(std::move(file));
         first.push_back(calendar.size());

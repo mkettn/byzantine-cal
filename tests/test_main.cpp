@@ -222,6 +222,7 @@ int main() {
     CHECK(j["files"][3]["entries"][0]["_days"].empty() && j["files"][0]["entries"][0]["_days"][0]["date"] == "2026-01-01");   // E is on no day
     CHECK(j["files"][0]["path"] == "/x/a.md" && j["files"][0]["directory"] == "/x" && j["files"][0]["name"] == "a.md");
     CHECK(j["files"][0]["stem"] == "a" && j["files"][0]["extension"] == ".md" && j["files"][0]["entries"].size() == 1);
+    CHECK(j["files"][1]["entry_name"] == "B" && j["files"][1]["title"] == "" && j["files"][1]["name"] == "b.yaml");   // of its first entry
     CHECK(j["files"][1]["path"] == "/x/b.yaml" && j["files"][1]["entries"].size() == 2 && j["files"][1]["entries"][1]["name"] == "C");
     CHECK(j["files"][1]["entries"][0]["type"] == "event" && j["files"][1]["entries"][0]["fields"].is_object());
     const std::string relative = j["files"][2]["path"];
@@ -299,6 +300,14 @@ int main() {
       const auto only = sb.write("e.md", "---\nname: E\n---\n");
       const auto bom = sb.write("f.md", "\xEF\xBB\xBF---\nname: F\n---\nz\n");
       const auto yaml = sb.write("c.yaml", "---\nname: C\n---\nname: D\n");
+      {   // read_file_content(path, shift) moves the # headings, but not in a code block, and keeps the line ends
+        const auto text = bcal::shift_headings("# A\n## B\n#C\n####### x\n```\n# code\n```\nsome # text\n   ### D\r\n#", 1);
+        CHECK(text == "## A\n### B\n#C\n####### x\n```\n# code\n```\nsome # text\n   #### D\r\n##");
+        CHECK(bcal::shift_headings("# A\n###### B\n", 2) == "### A\n###### B\n" && bcal::shift_headings("## A\n# B", -3) == "# A\n# B");
+        CHECK(bcal::shift_headings("", 1).empty() && bcal::shift_headings("\n\n", 1) == "\n\n" && bcal::shift_headings("# x", 0) == "# x");
+        const auto md2 = sb.write("h.md", "---\nname: H\n---\n\n# Title\ntext\n");
+        CHECK(render("{{ read_file_content(f, 1) }}", {{"f", md2.string()}}) == "## Title\ntext");
+      }
       const auto body = [&](const std::filesystem::path& f) { return render("{{ read_file_content(f) }}", {{"f", f.string()}}); };
       CHECK(body(md) == "  indented *body*\n---\nmore" && body(plain) == "no header\n" && body(crlf) == "x\r\ny" && body(only) == "" && body(bom) == "z" && body(yaml) == "---\nname: C\n---\nname: D\n");
       CHECK(throws<bcal::TemplateFileError>([&] { body(sb.dir / "none.md"); }));

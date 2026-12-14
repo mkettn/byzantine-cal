@@ -127,6 +127,7 @@ come last, and files with the same day keep the order of the entries. A file has
 | Name | Content |
 |---|---|
 | `path`, `directory`, `name`, `stem`, `extension`, `relative`, `relative_directory` | As the [`file` of an entry](#the-file-of-an-entry). A file outside of the project directory has a `relative` that starts with `../`: the script below would write next to the project for it, not into `site/`, so keep the entries inside the project. |
+| `entry_name`, `title` | The `name` and the `title` of the first entry of the file (the `name` of a file is its file name), for a heading in a document made from the files: `{{ escape_markdown(f.entry_name) }}`. |
 | `entries` | The entries of the file that pass the filter, each with `name`, `type`, `lang`, `fields`, `title` (the title of the first item of its days in the file) and `_days`: the days of the run that it is on, in calendar order (an item with a range gives a day for each day of it, and the list is empty for an entry that is on no day), each with its `date` and the `title` and `data` of that item. A `.md` file has one, a `.yaml` file one for each YAML document. |
 
 A script with a file name needs `escape_sh()`: it puts the text in single quotes, which is safe
@@ -196,6 +197,10 @@ program adds the following:
   blank lines around the text are left out, so it is the text of an entry: `{{ read_file_content(e._file.path) }}`,
   `e._file` being the [file of an entry](#the-file-of-an-entry), or `f.path` for a file of the [files backend](#the-files-backend). Other files are read as they
   are. A file that cannot be read is an error (exit status 2).
+  `read_file_content(path, shift)` moves the Markdown headings (`# Title`) down by `shift` levels, so the text
+  fits under the heading of the entry: `read_file_content(f.path, 1)` makes `#` a `##`. A heading stays
+  between level 1 and 6, and lines in a fenced code block are left alone. Headings that are underlined
+  (`Title` and `=====`) are not moved.
 - **`fold(text, octets)`** folds the lines of the text that are longer than `octets`: the rest goes
   on the next line, after a space, as iCalendar wants it (75 octets), and a multi-byte character is
   not split. Fold a whole line, after it is escaped: `{{ fold("SUMMARY:" + escape_ics(e.name), 75) }}`.

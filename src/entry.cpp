@@ -193,6 +193,32 @@ std::string entry_body(const fs::path& file, const std::string& text) {
   fail(file, 1, "the header is not closed by a line of ---");
 }
 
+std::string shift_headings(const std::string& text, int levels) {
+  std::string out;
+  std::string fence;   // the ``` or ~~~ that opened a code block
+  std::size_t at = 0;
+  while (at < text.size()) {
+    const auto end = std::min(text.find('\n', at), text.size() - 1);
+    std::string line = text.substr(at, end + 1 - at);
+    at = end + 1;
+    const auto start = line.find_first_not_of(' ');
+    if (start != std::string::npos && start <= 3) {
+      const auto marker = line.substr(start, 3);
+      if (marker == "```" || marker == "~~~") {
+        if (fence.empty()) fence = marker;
+        else if (marker == fence) fence.clear();
+      } else if (fence.empty() && line[start] == '#') {
+        const auto hashes = line.find_first_not_of('#', start);
+        const auto count = static_cast<int>(std::min(hashes, line.size()) - start);
+        if (count <= 6 && (hashes == std::string::npos || std::string(" \t\r\n").find(line[hashes]) != std::string::npos))
+          line.replace(start, static_cast<std::size_t>(count), std::string(static_cast<std::size_t>(std::clamp(count + levels, 1, 6)), '#'));
+      }
+    }
+    out += line;
+  }
+  return out;
+}
+
 namespace {
 
 std::vector<Entry> load_markdown(const fs::path& file, const Languages& languages) {
