@@ -26,6 +26,27 @@ static bool parse_int(const std::string& text, int& out) {
   return ec == std::errc() && ptr == text.data() + text.size();
 }
 
+// Runs a shell command in the project directory, with `{file}` and `{dir}` replaced by
+// absolute paths, quoted for the shell. 0 if it succeeded, else 1.
+static int run_command(std::string command, const std::filesystem::path& project, const std::filesystem::path& file,
+                       const std::filesystem::path& dir) {
+  namespace fs = std::filesystem;
+  // One pass, so that a path that contains `{dir}` is not expanded again.
+  const auto absolute = [](const std::filesystem::path& path) { return bcal::escape_sh(fs::absolute(path).lexically_normal().string()); };
+  std::string expanded;
+  for (std::size_t at = 0; at < command.size();) {
+    if (command.compare(at, 6, "{file}") == 0) expanded += absolute(file), at += 6;
+    else if (command.compare(at, 5, "{dir}") == 0) expanded += absolute(dir), at += 5;
+    else expanded += command[at++];
+  }
+  command = expanded;
+  spdlog::info("running {}", command);
+  const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
+  if (result == 0) return 0;
+  spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
+  return 1;
+}
+
 static const char USAGE[] = R"(byzantine-cal - check the entries of a project and generate the outputs of a year.
 
 The project file names the entries (saints, events, fasting rules) and the outputs to generate.
@@ -212,16 +233,7 @@ int main(int argc, char** argv) {
       spdlog::warn("not running the command for {}: use --allow-run", file.string());
       continue;
     }
-    std::string command = postprocess;
-    const auto quoted = bcal::escape_sh(fs::absolute(file).string());
-    for (auto at = command.find("{file}"); at != std::string::npos; at = command.find("{file}", at + quoted.size()))
-      command.replace(at, 6, quoted);
-    spdlog::info("running {}", command);
-    const int result = std::system(("cd " + bcal::escape_sh(fs::absolute(project).parent_path().string()) + " && " + command).c_str());
-    if (result != 0) {
-      spdlog::error("the command for {} failed (status {})", file.string(), WIFEXITED(result) ? WEXITSTATUS(result) : result);
-      if (status == 0) status = 1;
-    }
+    if (run_command(postprocess, project, file, file.parent_path()) != 0 && status == 0) status = 1;
   }
   return status;
 }

@@ -72,7 +72,8 @@ outputs:
 ```
 
 `postprocess` is a shell command (`sh -c`) that runs in the project directory after the file is written. `{file}`
-in it is the path of the file, quoted for the shell: write it without quotes of your own. The output of the command goes to the terminal, as it
+in it is the path of the file and `{dir}` the directory of the file, both absolute and quoted for the shell:
+write them without quotes of your own. The output of the command goes to the terminal, as it
 is. A command that fails makes the exit status 1. The file stays: to get rid of the generated files, delete the output
 directory afterwards. The commands run in the order of the outputs, each one right after its own file is written.
 
