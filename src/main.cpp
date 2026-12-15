@@ -11,6 +11,7 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <regex>
 #include <set>
 #include <string>
 
@@ -54,7 +55,7 @@ Dates in the entries are written DD.MM (e.g. 25.12), ranges as DD.MM..DD.MM,
 and Pascha-relative days as p, p+39, p-7w, p-7w<wed. Offsets and weekdays work on fixed dates too: 03.10+1w>sun.
 
 Usage:
-  byzantine-cal [options] <project_file>
+  byzantine-cal [options] [-D <define>]... <project_file>
 
 Options:
   -v --verbose  Show debug output.
@@ -77,6 +78,8 @@ Options:
                 Language of month and weekday names and of the entries: the
                 name of a language file in a lang_dir of the project file,
                 e.g. de_DE. Overrides the language option. Needs --year.
+  -D <define>   Define a constant for the templates, NAME=value: {{ NAME }} is the
+                value (a number if it looks like one). Can be repeated. Needs --year.
   --allow-run   Run the commands of the postprocess option of the outputs, after their
                 files are written. Without it they are skipped. Needs --year.
   -h --help     Show this help.
@@ -117,11 +120,12 @@ int main(int argc, char** argv) {
 
   int year = 0;
   const bool generate = static_cast<bool>(args["--year"]);
-  if (generate ? !parse_int(args["--year"].asString(), year) ||
-                     year < bcal::kMinYear || year > bcal::kMaxYear
-               : args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"] || args["--allow-run"].asBool()) {
+  const bool only_with_year = args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"] ||
+                              args["--allow-run"].asBool() || !args["-D"].asStringList().empty();
+  if (generate ? !parse_int(args["--year"].asString(), year) || year < bcal::kMinYear || year > bcal::kMaxYear
+               : only_with_year) {
     spdlog::error(generate ? "year must be a whole number in 1..9999"
-                           : "--old, --range, --output-dir, --lang and --allow-run need --year");
+                           : "--old, --range, --output-dir, --lang, -D and --allow-run need --year");
     return 3;
   }
   std::optional<bcal::DayRange> range;
@@ -132,6 +136,23 @@ int main(int argc, char** argv) {
       return 3;
     }
     range = parsed.range;
+  }
+  nlohmann::json constants = nlohmann::json::object();
+  {
+    static const std::regex name_syntax("[A-Za-z_][A-Za-z0-9_]*");
+    for (const auto& define : args["-D"].asStringList()) {
+      const auto equals = define.find('=');
+      const auto name = define.substr(0, equals);
+      if (equals == std::string::npos || !std::regex_match(name, name_syntax)) {
+        spdlog::error("-D {}: use NAME=value, with a name of letters, digits and _ that does not start with a digit", define);
+        return 3;
+      }
+      if (constants.contains(name)) {
+        spdlog::error("-D {}: the name is set twice", name);
+        return 3;
+      }
+      constants[name] = bcal::typed_scalar(define.substr(equals + 1));
+    }
   }
   const int offset_days = args["--old"].asBool() ? bcal::kJulianGregorianOffsetDays : 0;
 
@@ -187,7 +208,7 @@ int main(int argc, char** argv) {
     if (outputs.empty()) throw bcal::ConfigError(project.string() + ": no outputs to generate");
 
     const auto find_template = [&config](const std::string& n) { return config.find_template(n); };
-    bcal::GenerateContext context{project.parent_path(), find_template, config.cfg()};
+    bcal::GenerateContext context{project.parent_path(), find_template, config.cfg(), false, constants};
     const fs::path directory = args["--output-dir"] ? fs::path(args["--output-dir"].asString()) : fs::path(".");
     for (const auto& output : outputs) {
       bcal::YearCalendar calendar(year, offset_days);  // with the entries of the filter, in the range

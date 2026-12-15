@@ -178,6 +178,18 @@ vars:
 {{ dump(cfg) }}
 ```
 
+## Constants from the command line
+
+`-D NAME=value` (repeatable, `-DNAME=value` works too) defines a top-level name for the templates of all
+backends, next to `year` and `ui`: `-D BASE_URL=https://example.org/` makes `{{ BASE_URL }}` available.
+A value that is `true`, `false`, an integer or a decimal is a bool or a number, anything else is text, as
+in `cfg`. It is for what differs from run to run, such as a URL in CI, while `vars` of the project file
+is for what belongs to the project.
+
+The name has letters, digits and `_` and does not start with a digit, and it is given once. A name that the data of an
+output's backend uses (`year`, `ui`, `cfg`, `days`, `months`, `files`, ...) is an error when that output is generated. A template that uses a constant that is not given
+fails like for any missing data, so an optional one is tested with `exists("NAME")`.
+
 ## Syntax
 
 The inja built-ins are available (`for`, `if`, `length`, `upper`, ...), see its documentation. The

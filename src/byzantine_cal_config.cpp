@@ -9,6 +9,15 @@ namespace bcal {
 
 namespace fs = std::filesystem;
 
+nlohmann::json typed_scalar(const std::string& text) {
+  // Only true/false, decimal integers and decimals are not text.
+  static const std::regex integer("0|-?[1-9][0-9]{0,17}"), decimal("-?(0|[1-9][0-9]{0,15})\\.[0-9]{1,15}");
+  if (text == "true" || text == "false") return text == "true";
+  if (std::regex_match(text, integer)) return std::stoll(text);
+  if (std::regex_match(text, decimal)) return std::stod(text);
+  return text;
+}
+
 nlohmann::json yaml_to_json(const YAML::Node& n, bool typed) {
   if (n.IsSequence()) {
     auto array = nlohmann::json::array();
@@ -21,14 +30,7 @@ nlohmann::json yaml_to_json(const YAML::Node& n, bool typed) {
     return object;
   }
   if (n.IsNull()) return nullptr;
-  if (typed && n.Tag() == "?") {   // a plain scalar: only true/false, decimal integers and decimals are not text
-    static const std::regex integer("0|-?[1-9][0-9]{0,17}"), decimal("-?(0|[1-9][0-9]{0,15})\\.[0-9]{1,15}");
-    const auto& text = n.Scalar();
-    if (text == "true" || text == "false") return text == "true";
-    if (std::regex_match(text, integer)) return std::stoll(text);
-    if (std::regex_match(text, decimal)) return std::stod(text);
-  }
-  return n.Scalar();
+  return typed && n.Tag() == "?" ? typed_scalar(n.Scalar()) : nlohmann::json(n.Scalar());   // `?`: a plain scalar
 }
 
 YAML::Node load_yaml_file(const fs::path& file, const char* kind) {

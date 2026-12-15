@@ -23,6 +23,9 @@ class ConfigFileError : public ConfigError {
   using ConfigError::ConfigError;
 };
 
+// The text as a bool, a number (a decimal integer or a decimal) or the text itself.
+nlohmann::json typed_scalar(const std::string& text);
+
 // A YAML node as JSON: lists and maps stay lists and maps, null is null, scalars are text (`1` is "1"), or
 // with `typed` bool, number or text. Throws a YAML exception for a map with a key that is not text.
 nlohmann::json yaml_to_json(const YAML::Node& node, bool typed = false);
