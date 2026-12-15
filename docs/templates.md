@@ -186,8 +186,8 @@ A value that is `true`, `false`, an integer or a decimal is a bool or a number, 
 in `cfg`. It is for what differs from run to run, such as a URL in CI, while `vars` of the project file
 is for what belongs to the project.
 
-The name has letters, digits and `_` and does not start with a digit, and it is given once. A name of the
-data (`year`, `ui`, `months`, `cfg`, ...) is an error. A template that uses a constant that is not given
+The name has letters, digits and `_` and does not start with a digit, and it is given once. A name that the data of an
+output's backend uses (`year`, `ui`, `cfg`, `days`, `months`, `files`, ...) is an error when that output is generated. A template that uses a constant that is not given
 fails like for any missing data, so an optional one is tested with `exists("NAME")`.
 
 ## Syntax

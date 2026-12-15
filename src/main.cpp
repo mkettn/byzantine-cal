@@ -120,9 +120,10 @@ int main(int argc, char** argv) {
 
   int year = 0;
   const bool generate = static_cast<bool>(args["--year"]);
-  if (generate ? !parse_int(args["--year"].asString(), year) ||
-                     year < bcal::kMinYear || year > bcal::kMaxYear
-               : args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"] || args["--allow-run"].asBool() || !args["-D"].asStringList().empty()) {
+  const bool only_with_year = args["--old"].asBool() || args["--output-dir"] || args["--lang"] || args["--range"] ||
+                              args["--allow-run"].asBool() || !args["-D"].asStringList().empty();
+  if (generate ? !parse_int(args["--year"].asString(), year) || year < bcal::kMinYear || year > bcal::kMaxYear
+               : only_with_year) {
     spdlog::error(generate ? "year must be a whole number in 1..9999"
                            : "--old, --range, --output-dir, --lang, -D and --allow-run need --year");
     return 3;
