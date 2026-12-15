@@ -235,6 +235,10 @@ std::string generate(const Backend& backend, const std::string& template_text, c
                      const Language& language, const GenerateContext& context) {
   auto model = backend.model(calendar, language, context.project_dir, context.sort_by_date);
   model["cfg"] = context.cfg;
+  for (const auto& [name, value] : context.constants.items()) {
+    if (model.contains(name)) throw ConfigError("-D " + name + ": the name is used by the data of the template");
+    model[name] = value;
+  }
   return render_template(model, template_text, context.find_include);
 }
 

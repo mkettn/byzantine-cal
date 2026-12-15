@@ -535,6 +535,7 @@ int main() {
     // a backend serves any template, and the names are checked
     CHECK(throws<bcal::TemplateError>([&] { bcal::generate(bcal::find_backend("events"), "{{ months.0.weeks }}", c, lang()); }));   // data the backend does not have
     {
+      CHECK(bcal::typed_scalar("7") == 7 && bcal::typed_scalar("1.5") == 1.5 && bcal::typed_scalar("true") == true && bcal::typed_scalar("007") == "007" && bcal::typed_scalar("x y") == "x y");
       const auto j = bcal::yaml_to_json(YAML::Load("{a: no, b: \"1\", c: 1.10, d: 7, e: true, f: ~, g: 0123}"), true);
       CHECK(j["a"] == "no" && j["b"] == "1" && j["c"] == 1.1 && j["d"] == 7 && j["e"] == true && j["f"].is_null());
       CHECK(j["g"] == "0123" && bcal::yaml_to_json(YAML::Load("{d: 7}"))["d"] == "7");

@@ -33,9 +33,11 @@ struct GenerateContext {
   TemplateFinder find_include;              // finds the files of `{% include %}`, see render_template()
   nlohmann::json cfg = nlohmann::json::object();   // the project file, the variable `cfg` of the template
   bool sort_by_date = false;                // see Backend::model()
+  nlohmann::json constants = nlohmann::json::object();   // `-D NAME=value`: top-level names of the template
 };
 
-// Renders the text of a template with the model of the backend, and `cfg`. TemplateError if the template fails.
+// Renders the text of a template with the model of the backend, `cfg` and the constants. ConfigError for a
+// constant with the name of other data. TemplateError if the template fails.
 std::string generate(const Backend& backend, const std::string& template_text, const YearCalendar& calendar,
                      const Language& language, const GenerateContext& context = {});
 
